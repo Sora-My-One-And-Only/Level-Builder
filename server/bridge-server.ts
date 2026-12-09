@@ -11,7 +11,7 @@ import {
   evaluateJumpLink,
   raycastLevel3D,
 } from '../src/core/geometry-analysis';
-import { createTacticalCourtyardLevel } from '../src/core/presets';
+import { createEmptyLevel } from '../src/core/presets';
 import { AICommandAction, LevelDocument, Vec3 } from '../src/core/types';
 import {
   BRIDGE_PORT,
@@ -62,7 +62,7 @@ function loadInitialLevel(): LevelDocument {
     }
     console.error(`[LevelForge Bridge] ${(err as Error).message}`);
     console.error(`[LevelForge Bridge] Original kept at ${backupPath}; starting from the default level.`);
-    const fallback = normalizeLevelDocument(createTacticalCourtyardLevel())!;
+    const fallback = normalizeLevelDocument(createEmptyLevel())!;
     writeLevelFile(fallback);
     return fallback;
   }

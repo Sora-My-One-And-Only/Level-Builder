@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { normalizeLevelDocument } from '../src/core/document';
-import { createTacticalCourtyardLevel } from '../src/core/presets';
+import { createEmptyLevel } from '../src/core/presets';
 import { LevelDocument } from '../src/core/types';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,7 +52,7 @@ export function writeLevelFile(doc: LevelDocument): string {
  */
 export function loadLevelFile(): LevelDocument {
   if (!fs.existsSync(LEVEL_FILE_PATH)) {
-    const initial = normalizeLevelDocument(createTacticalCourtyardLevel())!;
+    const initial = normalizeLevelDocument(createEmptyLevel())!;
     writeLevelFile(initial);
     return initial;
   }

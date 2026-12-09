@@ -26,7 +26,7 @@ export class Viewport3D {
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
   public playerPipCamera: THREE.PerspectiveCamera;
-  public showPlayerPiP = true;
+  public showPlayerPiP = false; // 画中画默认收起，点击视口标题栏的摄像机按钮再打开
   private pipBadgeEl!: HTMLDivElement;
   public orbit: OrbitControls;
   public transformControl: TransformControls;
@@ -200,8 +200,7 @@ export class Viewport3D {
         <canvas class="viewcube-canvas" width="208" height="208"></canvas>
       </div>
       <div class="viewcube-subbar">
-        <button class="viewcube-mini-btn" data-vc-act="iso" title="重置为 45° 透视等轴视角">🧊 透视</button>
-        <button class="viewcube-mini-btn" data-vc-act="focus" title="聚焦选中物体 (快捷键 F)">🎯 聚焦</button>
+        <button class="viewcube-mini-btn" data-vc-act="iso" title="重置为 45° 透视等轴视角">透视</button>
       </div>
     `;
     this.container.appendChild(widget);
@@ -1783,13 +1782,13 @@ export class Viewport3D {
 
     this.playtestHudEl.innerHTML = `
       <span style="font-weight:700;color:#34d399;">🎮 实机试玩</span>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#cbd5e1;">(${posStr}) ${groundStr}${crouchStr}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#cbd5e1;">(${posStr}) ${groundStr}${crouchStr}</span>
       <div style="display:inline-flex;gap:3px;background:rgba(15,23,42,0.9);padding:2px;border-radius:5px;border:1px solid #334155;">
         <button class="chip-toggle ${this.playtestViewMode === 'tps' ? 'on' : ''}" data-pt-cam="tps" title="第三人称越肩跟随 (显示角色模型)">🧍 第三人称(V)</button>
         <button class="chip-toggle ${this.playtestViewMode === 'iso' ? 'on' : ''}" data-pt-cam="iso" title="高空斜向俯瞰跟拍 (最易观察跳跃落点)">🦅 俯瞰跟拍</button>
         <button class="chip-toggle ${this.playtestViewMode === 'fps' ? 'on' : ''}" data-pt-cam="fps" title="第一人称主视角">👁️ 第一人称</button>
       </div>
-      <span style="font-size:10px;color:#94a3b8;">WASD移动 · Space跳跃 · 左键拖拽转镜头</span>
+      <span style="font-size:11px;color:#94a3b8;">WASD移动 · Space跳跃 · 左键拖拽转镜头</span>
       <button class="chip-toggle" id="btn-hud-stop-play" style="border-color:#f87171;color:#fca5a5;">⏹ 退出(Esc)</button>
     `;
 
@@ -3036,7 +3035,7 @@ export class Viewport3D {
         this.pipBadgeEl.style.bottom = `${pad}px`;
         this.pipBadgeEl.innerHTML = `
           <div class="pip-header">
-            <span>🎥 玩家摄像机 (${rig.mode.toUpperCase()} · FOV ${rig.cameraFov}° · 臂长 ${rig.effectiveDistance}m)</span>
+            <span>玩家镜头 · ${rig.mode.toUpperCase()} · FOV ${rig.cameraFov}°</span>
             ${rig.springArmClipped ? `<span style="color:#f87171;">⚠️防穿墙触发</span>` : ''}
           </div>
         `;

@@ -1,6 +1,6 @@
 import { applyAICommand, auditLevel, computeCrossSection, evaluateJumpLink, raycastLevel3D } from './geometry-analysis';
 import { normalizeLevelDocument } from './document';
-import { createTacticalCourtyardLevel } from './presets';
+import { createEmptyLevel } from './presets';
 import {
   ActiveTool,
   AICommandAction,
@@ -99,7 +99,7 @@ export class LevelStore {
 
   /** Bridge connection status */
   public bridgeConnected = false;
-  public lastAILog = 'AI Bridge 就绪 (支持 Claude Code / Codex CLI & MCP 实时调用)';
+  public lastAILog = '就绪';
 
   private listeners = new Set<Listener>();
   private viewportOnlyListeners = new Set<Listener>();
@@ -120,7 +120,7 @@ export class LevelStore {
     } catch {
       // 存档损坏或 localStorage 不可用时退回默认关卡
     }
-    this.doc = restored ?? normalizeLevelDocument(createTacticalCourtyardLevel())!;
+    this.doc = restored ?? normalizeLevelDocument(createEmptyLevel())!;
 
     if (typeof window !== 'undefined') {
       // 持久化是节流写入的，页面隐藏 / 关闭前补写一次，避免丢掉最后几百毫秒的修改

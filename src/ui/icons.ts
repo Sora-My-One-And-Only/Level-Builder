@@ -1,0 +1,92 @@
+/**
+ * Unified line-icon set (24×24, stroke = currentColor) replacing the mixed emoji glyphs
+ * that used to prefix toolbar / tool button labels. Keys are the legacy glyphs found in
+ * i18n strings, so translations stay untouched and only the renderer changes.
+ */
+const P: Record<string, string> = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  side: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16h7v-4h5v4h6"/>',
+  top: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  build: '<rect x="3" y="12" width="8" height="8" rx="1"/><rect x="13" y="12" width="8" height="8" rx="1"/><rect x="8" y="4" width="8" height="8" rx="1"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>',
+  route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H17a3.5 3.5 0 000-7H7a3.5 3.5 0 010-7h8.5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/><path d="M12 21a3 3 0 010-6h2a3 3 0 003-3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+  camera: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  swap: '<path d="M7 4L3 8l4 4M3 8h18M17 20l4-4-4-4M21 16H3"/>',
+  pointer: '<path d="M5 3l14 7-6 2-2 6z"/>',
+  move: '<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
+  rotate: '<path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  scale: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  rect: '<rect x="3" y="6" width="18" height="12" rx="1.5"/>',
+  ramp: '<path d="M3 19h18V7z"/>',
+  stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
+  arch: '<path d="M4 21V10a8 8 0 0116 0v11"/><path d="M9 21v-8a3 3 0 016 0v8"/>',
+  cylinder: '<ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/>',
+  zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  jump: '<path d="M3 19c3-9 9-13 14-9"/><path d="M14 6l3 4-4 2"/><path d="M3 21h4M15 21h6"/>',
+  ruler: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  path: '<path d="M2 12c2.5-4 5-4 7.5 0s5 4 7.5 0 3.5-3 5-2"/>',
+  fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  folder: '<path d="M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+};
+
+const GLYPH_TO_ICON: Record<string, string> = {
+  '☰': 'menu',
+  '🧊': 'cube',
+  '🍄': 'side',
+  '🗡': 'top',
+  '🧱': 'build',
+  '📊': 'chart',
+  '↶': 'undo',
+  '↷': 'redo',
+  '🤖': 'route',
+  '⏹': 'stop',
+  '▶': 'play',
+  '🎨': 'palette',
+  '🔍': 'search',
+  '🎥': 'camera',
+  '✂': 'scissors',
+  '⇄': 'swap',
+  '🖱': 'pointer',
+  '✥': 'move',
+  '↻': 'rotate',
+  '⤢': 'scale',
+  '🎯': 'target',
+  '▭': 'rect',
+  '📐': 'ramp',
+  '🪜': 'stairs',
+  '⛩': 'arch',
+  '🛢': 'cylinder',
+  '⚡': 'zap',
+  '⤴': 'jump',
+  '📏': 'ruler',
+  '🚩': 'flag',
+  '📍': 'pin',
+  '〰': 'path',
+  '⛶': 'fullscreen',
+  '📂': 'folder',
+  '🌐': 'globe',
+  '🪟': 'split',
+  '🗺': 'top',
+  '⋯': 'more',
+};
+
+/** Returns an inline SVG for a legacy glyph, or null when the glyph has no line-icon equivalent. */
+export function glyphIcon(glyph: string): string | null {
+  const key = GLYPH_TO_ICON[glyph.replace(/️/g, '').trim()];
+  if (!key) return null;
+  return `<svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[key]}</svg>`;
+}

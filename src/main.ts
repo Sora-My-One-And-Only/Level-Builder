@@ -13,22 +13,10 @@ import {
   resolveTriggerLinks,
   ROLE_META,
 } from './core/geometry-analysis';
-import { getLang, LangCode, poiLabel, roleLabel, setLang, t } from './core/i18n';
-import {
-  createEmptyLevel,
-  createStarterLevel,
-  createTacticalCourtyardLevel,
-  createVerticalRuinsLevel,
-  METRICS_PRESETS,
-} from './core/presets';
-import {
-  appendRoomTemplateToDoc,
-  createSceneFromRoomTemplate,
-  ROOM_CATEGORIES,
-  ROOM_TEMPLATES,
-  RoomCategoryId,
-} from './core/room-templates';
+import { cleanLabel, getLang, LangCode, poiLabel, roleLabel, setLang, t, ti } from './core/i18n';
+import { createEmptyLevel, createStarterLevel, METRICS_PRESETS } from './core/presets';
 import { LevelStore } from './core/store';
+import { glyphIcon } from './ui/icons';
 import {
   applyThemeToDOM,
   getTheme,
@@ -75,14 +63,16 @@ import { showToast } from './ui/toast';
 const store = new LevelStore();
 applyThemeToDOM();
 const savedPanels = loadPanelState();
-type SidebarTab = 'inspector' | 'metrics' | 'audit' | 'ai';
-const SIDEBAR_TABS: SidebarTab[] = ['inspector', 'metrics', 'audit', 'ai'];
+// 属性 = 当前选中对象；大纲 = 场景导航；分析 = 审计 + 断面/视线工具设置；角色 = 度量衡与相机
+type SidebarTab = 'inspector' | 'outliner' | 'audit' | 'metrics';
+const SIDEBAR_TABS: SidebarTab[] = ['inspector', 'outliner', 'audit', 'metrics'];
 let activeSidebarTab: SidebarTab = SIDEBAR_TABS.includes(savedPanels.activeTab as SidebarTab)
   ? (savedPanels.activeTab as SidebarTab)
   : 'inspector';
-let activeRoomCategoryFilter: RoomCategoryId | 'all' = 'all';
 let isThemeStudioOpen = false;
-let isNoteCardExpanded = false;
+let isNoteCardExpanded = false; // 编辑表单
+let isNoteCardOpen = false; // 设计备注摘要（默认只显示一枚紧凑徽标）
+let isAnalysisLayersOpen = false; // 搭建模式下是否展开分析图层开关
 let isLeftDockCollapsed = savedPanels.leftCollapsed === true;
 let isRightSidebarCollapsed = savedPanels.rightCollapsed === true;
 const collapsedDockSections = new Set<string>(savedPanels.collapsedDockSections || []);
@@ -91,6 +81,7 @@ const collapsedCards = new Set<string>(savedPanels.collapsedCards || []);
 // ---- 工作区模式预设（搭建 / 分析）：无损切换面板展开重心，不隐藏任何页签或叠加层 ----
 type WorkspaceMode = 'build' | 'analyze';
 const VIEW_LAYOUTS: ViewportLayout[] = ['split_3d_2d', 'only_3d', 'only_top', 'only_section'];
+const CREATE_TOOLS: ActiveTool[] = ['draw_box', 'draw_ramp', 'draw_stairs', 'draw_arch', 'draw_cylinder'];
 const ANALYSIS_TOOLS: ActiveTool[] = [
   'edit_section',
   'measure_jump',
@@ -133,7 +124,7 @@ function applyWorkspaceState(isManualSwitch = false): void {
       store.overlays.showVisionCones = true;
       store.overlays.showFlowPaths = true;
       store.overlays.showJumpArcs = true;
-      if (activeSidebarTab === 'inspector' || activeSidebarTab === 'ai') {
+      if (activeSidebarTab === 'inspector') {
         activeSidebarTab = 'audit';
       }
     }
@@ -157,8 +148,11 @@ function persistPanelToggles(): void {
 /** 把 "🎨 主题配色" 形式的文案拆成 图标 + 文字，窄屏时可只保留图标 */
 function iconLabel(text: string): string {
   const i = text.indexOf(' ');
-  if (i <= 0 || i > 4) return `<span class="lbl">${text}</span>`;
-  return `<span class="ico">${text.slice(0, i)}</span><span class="lbl">${text.slice(i + 1)}</span>`;
+  if (i <= 0 || i > 4) return `<span class="lbl">${cleanLabel(text)}</span>`;
+  const svg = glyphIcon(text.slice(0, i));
+  const label = cleanLabel(text.slice(i + 1));
+  if (!svg) return `<span class="lbl">${label}</span>`;
+  return `<span class="ico">${svg}</span><span class="lbl">${label}</span>`;
 }
 let isScrubbingNumber = false;
 let aiConsoleInput = JSON.stringify(
@@ -198,7 +192,7 @@ app.innerHTML = `
             <div class="vp-header">
               <span id="vp3d-title"></span>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button class="chip-toggle on" id="btn-pip3d"></button>
+                <button class="chip-toggle" id="btn-pip3d"></button>
                 <button class="chip-toggle" id="btn-clip3d"></button>
                 <button class="chip-toggle" id="btn-reset-3d"></button>
               </div>
@@ -246,10 +240,10 @@ app.innerHTML = `
       <aside class="right-sidebar" id="right-sidebar">
         <div class="sidebar-tabs" id="sidebar-tabs"></div>
         <div class="sidebar-toolbar" id="sidebar-toolbar">
-          <span class="sidebar-toolbar-hint" title="点击卡片标题可折叠 / 展开">📋 点击卡片标题可折叠</span>
+
           <div style="display:flex;gap:4px;">
-            <button class="chip-toggle" id="btn-expand-all-cards" style="padding:1px 5px;font-size:9px;">▾ 全部展开</button>
-            <button class="chip-toggle" id="btn-collapse-all-cards" style="padding:1px 5px;font-size:9px;">▸ 全部折叠</button>
+            <button class="chip-toggle" id="btn-expand-all-cards" style="padding:1px 5px;font-size:11px;">▾ 全部展开</button>
+            <button class="chip-toggle" id="btn-collapse-all-cards" style="padding:1px 5px;font-size:11px;">▸ 全部折叠</button>
           </div>
         </div>
         <div class="sidebar-content" id="sidebar-content"></div>
@@ -260,7 +254,7 @@ app.innerHTML = `
     <footer class="statusbar">
       <div id="status-left">Ready</div>
       <div id="status-right"></div>
-      <button class="statusbar-btn" id="btn-shortcuts" type="button" title="快捷键一览 (?)">⌨ 快捷键</button>
+      <button class="statusbar-btn" id="btn-shortcuts" type="button" title="快捷键一览 (?)">快捷键</button>
     </footer>
     <input id="file-import-input" type="file" accept=".json" style="display:none" />
 
@@ -281,6 +275,11 @@ app.innerHTML = `
         <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="搜索操作、模板、工具…" />
         <div class="cmd-list" id="cmd-list"></div>
       </div>
+    </div>
+
+    <!-- 模板库弹窗：模板与程序化生成的唯一入口（菜单 / 命令面板打开） -->
+    <div class="shortcut-backdrop" id="tpl-backdrop">
+      <div class="shortcut-panel tpl-panel" id="tpl-panel" role="dialog"></div>
     </div>
 
     <!-- Keyboard Shortcut Cheat Sheet (press ?) -->
@@ -762,44 +761,62 @@ function openThemeStudio(): void {
   window.setTimeout(() => backdropEl.classList.remove('intro'), 520);
 }
 
+/** 楼层编号 → 显示名：-1 → B1，0 → 1F，1 → 2F */
+function floorLabel(f: number): string {
+  return f < 0 ? `B${-f}` : `${f + 1}F`;
+}
+
+function dimShortLabel(dim: GameDimensionMode): string {
+  return dim === '2d_side' ? t('dim2DSide') : dim === '2d_topdown' ? t('dim2DTop') : t('dim3D');
+}
+
+/** 切换关卡类型（3D / 横版 / 俯视）；搭建模式的主视口跟着关卡维度走 */
+function setGameDimension(nextDim: GameDimensionMode): void {
+  store.setDimensionMode(nextDim);
+  if (workspaceMode === 'build') {
+    store.layout = defaultLayoutFor('build');
+    modeLayouts.build = store.layout;
+    persistPanelToggles();
+  }
+  applyViewportLayout();
+}
+
+function setViewportLayout(layout: ViewportLayout): void {
+  store.layout = layout;
+  modeLayouts[workspaceMode] = layout;
+  persistPanelToggles();
+  applyViewportLayout();
+  store.notify(false);
+}
+
 function getCommands(): AppCommand[] {
   const setTool = (tool: ActiveTool) => () => {
     setWorkspaceMode(ANALYSIS_TOOLS.includes(tool) ? 'analyze' : tool === 'select' ? workspaceMode : 'build');
     store.activeTool = tool;
     store.notify(false);
   };
-  const setLayout = (layout: ViewportLayout) => () => {
-    store.layout = layout;
-    modeLayouts[workspaceMode] = layout;
-    persistPanelToggles();
-    applyViewportLayout();
-    store.notify(false);
-  };
+  const setLayout = (layout: ViewportLayout) => () => setViewportLayout(layout);
+  const curDim = store.getDimensionMode();
   const lang = (code: LangCode) => () => {
     setLang(code);
     renderAllUI();
   };
   const curLang = getLang();
   const cmds: AppCommand[] = [
-    { id: 'new-starter', group: t('grpNew'), menu: true, label: `📐 ${t('newSceneEmpty')}`, run: () => store.setDocument(createStarterLevel(), true, true) },
-    { id: 'new-zero', group: t('grpNew'), menu: true, label: `📄 ${t('newSceneZero')}`, run: () => store.setDocument(createEmptyLevel(), true, true) },
+    { id: 'new-starter', group: t('grpNew'), menu: true, label: `${t('newSceneEmpty')}`, run: () => store.setDocument(createStarterLevel(), true, true) },
+    { id: 'new-zero', group: t('grpNew'), menu: true, label: `${t('newSceneZero')}`, run: () => store.setDocument(createEmptyLevel(), true, true) },
 
-    { id: 'tpl-courtyard', group: t('grpSamples'), menu: true, label: t('tplCourtyard'), run: () => store.setDocument(createTacticalCourtyardLevel(), true, true) },
-    { id: 'tpl-ruins', group: t('grpSamples'), menu: true, label: t('tplRuins'), run: () => store.setDocument(createVerticalRuinsLevel(), true, true) },
     {
-      id: 'tpl-library',
-      group: t('grpSamples'),
+      id: 'quick-gen',
+      group: t('grpNew'),
       menu: true,
       label: t('roomTplLibCmd'),
-      run: () => {
-        setWorkspaceMode('build');
-        activeSidebarTab = 'ai';
-        if (isRightSidebarCollapsed) document.getElementById('btn-toggle-right-sidebar')!.click();
-        persistPanelToggles();
-        renderSidebarTabs();
-        renderSidebar();
-      },
+      run: () => setTemplateLibraryOpen(true),
     },
+
+    { id: 'dim-3d', group: t('grpDimension'), menu: true, label: t('dim3D'), hint: curDim === '3d' ? '✓' : undefined, run: () => setGameDimension('3d') },
+    { id: 'dim-side', group: t('grpDimension'), menu: true, label: t('dim2DSide'), hint: curDim === '2d_side' ? '✓' : undefined, run: () => setGameDimension('2d_side') },
+    { id: 'dim-top', group: t('grpDimension'), menu: true, label: t('dim2DTop'), hint: curDim === '2d_topdown' ? '✓' : undefined, run: () => setGameDimension('2d_topdown') },
 
     { id: 'import-json', group: t('grpImportExport'), menu: true, label: t('importJSON'), run: () => fileInput.click() },
     { id: 'export-json', group: t('grpImportExport'), menu: true, label: t('exportJSON'), run: () => exportLevelJSON(store.doc) },
@@ -812,9 +829,9 @@ function getCommands(): AppCommand[] {
     { id: 'theme', group: t('grpUI'), menu: true, label: t('themeCmd'), run: openThemeStudio },
     { id: 'shortcuts', group: t('grpUI'), menu: true, label: t('shortcutsCmd'), hint: '?', run: () => setShortcutPanelOpen(true) },
     { id: 'focus', group: t('grpUI'), menu: true, label: t('focusCmd'), hint: '\\', run: () => setFocusMode(!isFocusMode) },
-    { id: 'lang-zh', group: t('grpLang'), menu: true, label: '🌐 中文', hint: curLang === 'zh' ? '✓' : undefined, run: lang('zh') },
-    { id: 'lang-en', group: t('grpLang'), menu: true, label: '🌐 English', hint: curLang === 'en' ? '✓' : undefined, run: lang('en') },
-    { id: 'lang-ja', group: t('grpLang'), menu: true, label: '🌐 日本語', hint: curLang === 'ja' ? '✓' : undefined, run: lang('ja') },
+    { id: 'lang-zh', group: t('grpLang'), menu: true, label: '中文', hint: curLang === 'zh' ? '✓' : undefined, run: lang('zh') },
+    { id: 'lang-en', group: t('grpLang'), menu: true, label: 'English', hint: curLang === 'en' ? '✓' : undefined, run: lang('en') },
+    { id: 'lang-ja', group: t('grpLang'), menu: true, label: '日本語', hint: curLang === 'ja' ? '✓' : undefined, run: lang('ja') },
 
     { id: 'ws-build', group: t('grpWorkspace'), label: t('wsBuild'), hint: '1', run: () => setWorkspaceMode('build') },
     { id: 'ws-analyze', group: t('grpWorkspace'), label: t('wsAnalyze'), hint: '2', run: () => setWorkspaceMode('analyze') },
@@ -850,14 +867,6 @@ function getCommands(): AppCommand[] {
     { id: 'tool-poi', group: t('grpTools'), label: t('toolPOI'), run: setTool('place_poi') },
     { id: 'tool-path', group: t('grpTools'), label: t('toolPath'), run: setTool('draw_path') },
   ];
-  for (const r of ROOM_TEMPLATES) {
-    cmds.push({
-      id: `room-${r.id}`,
-      group: t('grpRooms'),
-      label: `${r.icon} ${curLang === 'en' ? r.nameEn : r.nameZh}`,
-      run: () => store.setDocument(createSceneFromRoomTemplate(r.id), true, true),
-    });
-  }
   return cmds;
 }
 
@@ -1049,8 +1058,8 @@ function openContextMenu(ev: {
     menu.innerHTML = `
       <div class="ctx-menu-header">
         <span class="color-swatch" style="background:${badgeCol};width:10px;height:10px;border-radius:3px;flex-shrink:0;"></span>
-        <span style="font-weight:700;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧱 ${escapeHTML(blk.name)}</span>
-        <span style="margin-left:auto;font-size:9.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">${blk.size.join('×')}m · ${blk.floor}F</span>
+        <span style="font-weight:700;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(blk.name)}</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">${blk.size.join('×')}m · ${blk.floor}F</span>
       </div>
       <div class="menu-group">
         ${itemBtn('frame', t('btnFrameSel'), 'F', () => store.requestFrameSelected())}
@@ -1125,7 +1134,7 @@ function openContextMenu(ev: {
         ${itemBtn('mirror-z', t('macroMirrorZ'), undefined, () =>
           store.dispatchAICommand({ action: 'mirror_blocks', axis: 'z', blockIds: [blk.id] })
         )}
-        ${itemBtn('del', `🗑️ ${t('delBtn')}`, 'Del', () => store.deleteSelected(), true)}
+        ${itemBtn('del', `${t('delBtn')}`, 'Del', () => store.deleteSelected(), true)}
       </div>
     `;
   } else if (poi) {
@@ -1135,8 +1144,8 @@ function openContextMenu(ev: {
     menu.innerHTML = `
       <div class="ctx-menu-header">
         <span class="color-swatch" style="background:${pm.color};width:10px;height:10px;border-radius:50%;flex-shrink:0;"></span>
-        <span style="font-weight:700;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📍 ${escapeHTML(poi.name)}</span>
-        <span style="margin-left:auto;font-size:9.5px;color:var(--text-muted);">${poiLabel(poi.category)}</span>
+        <span style="font-weight:700;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(poi.name)}</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-muted);">${poiLabel(poi.category)}</span>
       </div>
       <div class="menu-group">
         ${itemBtn('frame', t('btnFrameSel'), 'F', () => store.requestFrameSelected())}
@@ -1160,14 +1169,14 @@ function openContextMenu(ev: {
         })}
       </div>
       <div class="menu-group">
-        ${itemBtn('del', `🗑️ ${t('delBtn')}`, 'Del', () => store.deleteSelected(), true)}
+        ${itemBtn('del', `${t('delBtn')}`, 'Del', () => store.deleteSelected(), true)}
       </div>
     `;
   } else {
     menu.innerHTML = `
       <div class="ctx-menu-header">
         <span style="font-weight:700;color:var(--accent);">${t('ctxViewportTitle')}</span>
-        <span style="margin-left:auto;font-size:9.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">(${wp[0]}, ${wp[1]}, ${wp[2]})</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">(${wp[0]}, ${wp[1]}, ${wp[2]})</span>
       </div>
       <div class="menu-group">
         ${itemBtn('spawn-blk', t('ctxSpawnBlockHere'), 'B', () => {
@@ -1270,80 +1279,38 @@ function renderTopBarNow(): void {
       <button id="btn-toggle-left-dock" class="btn btn-icon" title="${t('dockToggleTip')}">
         ${isLeftDockCollapsed ? t('dockExpandBtn') : '◀'}
       </button>
-      <button id="btn-app-menu" class="btn" title="${t('menuTip')}">${iconLabel(t('menuBtn'))}</button>
+      <button id="btn-app-menu" class="btn" title="${t('menuTip')}">${iconLabel(ti('menuBtn'))}</button>
       <div class="brand-logo">
         <span class="brand-badge">LB</span>
         <span>Level Builder</span>
       </div>
       <input id="level-name-input" class="level-title-input" type="text" value="${store.doc.metadata.name}" title="${t('lblName')}" />
-      <span class="topbar-sep"></span>
-
-      <!-- 3D / 2D 横版 / 2D 俯视 游戏关卡模式切换器 -->
-      <div class="dim-mode-bar" title="3D / 2D Side / 2D Top-Down">
-        <button class="dim-mode-btn ${dim === '3d' ? 'active' : ''}" data-dim="3d" title="${t('dim3D')}">${iconLabel(t('dim3D'))}</button>
-        <button class="dim-mode-btn ${dim === '2d_side' ? 'active' : ''}" data-dim="2d_side" title="${t('dim2DSide')}">${iconLabel(t('dim2DSide'))}</button>
-        <button class="dim-mode-btn ${dim === '2d_topdown' ? 'active' : ''}" data-dim="2d_topdown" title="${t('dim2DTop')}">${iconLabel(t('dim2DTop'))}</button>
-      </div>
-
-      <select id="template-select" class="select-pill" title="${t('templatePlaceholder')}">
-        <option value="">${t('templatePlaceholder')}</option>
-        <optgroup label="${t('tplGroupFull')}">
-          <option value="courtyard">${t('tplCourtyard')}</option>
-          <option value="ruins">${t('tplRuins')}</option>
-          <option value="starter">${t('tplStarter')}</option>
-        </optgroup>
-        ${ROOM_CATEGORIES.map(
-          (cat) => `
-          <optgroup label="${cat.icon} ${lang === 'en' ? cat.nameEn : cat.nameZh}">
-            ${ROOM_TEMPLATES.filter((r) => r.categoryId === cat.id)
-              .map((r) => `<option value="room:${r.id}">${r.icon} ${lang === 'en' ? r.nameEn : r.nameZh}</option>`)
-              .join('')}
-          </optgroup>
-        `
-        ).join('')}
-      </select>
+      <span class="dim-badge" title="${t('grpDimension')}">${dimShortLabel(dim)}</span>
     </div>
 
     <div class="topbar-center">
       <div class="dim-mode-bar workspace-switch" title="${t('grpWorkspace')}">
-        <button class="dim-mode-btn ${workspaceMode === 'build' ? 'active' : ''}" data-ws="build" title="${t('wsBuildTip')}">${iconLabel(t('wsBuild'))}</button>
-        <button class="dim-mode-btn ${workspaceMode === 'analyze' ? 'active' : ''}" data-ws="analyze" title="${t('wsAnalyzeTip')}">${iconLabel(t('wsAnalyze'))}</button>
+        <button class="dim-mode-btn ${workspaceMode === 'build' ? 'active' : ''}" data-ws="build" title="${t('wsBuildTip')}">${iconLabel(ti('wsBuild'))}</button>
+        <button class="dim-mode-btn ${workspaceMode === 'analyze' ? 'active' : ''}" data-ws="analyze" title="${t('wsAnalyzeTip')}">${iconLabel(ti('wsAnalyze'))}</button>
       </div>
-      <select id="layout-select" class="select-pill" title="${t('grpLayout')}">
-        <option value="split_3d_2d" ${store.layout === 'split_3d_2d' ? 'selected' : ''}>${t('layoutSplit')}</option>
-        <option value="only_3d" ${store.layout === 'only_3d' ? 'selected' : ''}>${t('layout3D')}</option>
-        <option value="only_top" ${store.layout === 'only_top' ? 'selected' : ''}>${t('layoutTop')}</option>
-        <option value="only_section" ${store.layout === 'only_section' ? 'selected' : ''}>${t('layoutSec')}</option>
-      </select>
-      <button id="btn-undo" class="btn" title="${t('undo')} (Ctrl+Z)">${iconLabel(t('undo'))}</button>
-      <button id="btn-redo" class="btn" title="${t('redo')} (Ctrl+Y)">${iconLabel(t('redo'))}</button>
-      <span class="topbar-sep"></span>
-      <button id="btn-sim-patrol" class="btn btn-sim-patrol ${store.isSimulatingEnemies ? 'active' : ''}" title="${store.isSimulatingEnemies ? t('simPatrolStop') : t('simPatrolStart')}">
-        ${iconLabel(store.isSimulatingEnemies ? t('simPatrolStop') : t('simPatrolStart'))}
-      </button>
-      <button id="btn-playtest" class="btn btn-playtest ${store.isPlaytesting ? 'playing' : ''}" title="${store.isPlaytesting ? t('playtestStop') : t('playtestStart')}">
-        ${iconLabel(store.isPlaytesting ? t('playtestStop') : t('playtestStart'))}
-      </button>
     </div>
 
     <div class="topbar-right">
-      <button id="btn-open-theme-studio" class="btn ${isThemeStudioOpen ? 'active' : ''}" title="${t('themeTip')}">
-        ${iconLabel(t('themeBtn'))}
+      <button id="btn-undo" class="btn btn-icon" title="${t('undo')} (Ctrl+Z)">${glyphIcon('↶')}</button>
+      <button id="btn-redo" class="btn btn-icon" title="${t('redo')} (Ctrl+Y)">${glyphIcon('↷')}</button>
+      <span class="topbar-sep"></span>
+      <button id="btn-sim-patrol" class="btn btn-sim-patrol ${store.isSimulatingEnemies ? 'active' : ''}" title="${store.isSimulatingEnemies ? t('simPatrolStop') : t('simPatrolStart')}">
+        ${iconLabel(store.isSimulatingEnemies ? ti('simPatrolStop') : ti('simPatrolStart'))}
       </button>
-      <button id="btn-cmd-palette" class="btn" title="${t('searchTip')}">${iconLabel(t('searchBtn'))}<kbd class="kbd-hint">Ctrl K</kbd></button>
-
-      <select id="lang-select" class="select-pill" title="Language / 语言 / 言語">
-        <option value="zh" ${lang === 'zh' ? 'selected' : ''}>🌐 中文</option>
-        <option value="en" ${lang === 'en' ? 'selected' : ''}>🌐 EN</option>
-        <option value="ja" ${lang === 'ja' ? 'selected' : ''}>🌐 日本語</option>
-      </select>
-
-      <div id="bridge-status" class="bridge-pill ${store.bridgeConnected || store.isOnlineStaticHost() ? '' : 'offline'}" title="${store.bridgeConnected ? t('bridgeOnline') : store.isOnlineStaticHost() ? t('onlineMode') : t('bridgeOffline')}">
+      <button id="btn-playtest" class="btn btn-playtest ${store.isPlaytesting ? 'playing' : ''}" title="${store.isPlaytesting ? t('playtestStop') : t('playtestStart')}">
+        ${iconLabel(store.isPlaytesting ? ti('playtestStop') : ti('playtestStart'))}
+      </button>
+      <span class="topbar-sep"></span>
+      <button id="btn-cmd-palette" class="btn btn-icon" title="${t('searchTip')}">${glyphIcon('🔍')}</button>
+      <div id="bridge-status" class="bridge-pill dot-only ${store.bridgeConnected || store.isOnlineStaticHost() ? '' : 'offline'}" title="${store.bridgeConnected ? t('bridgeOnline') : store.isOnlineStaticHost() ? t('onlineMode') : t('bridgeOffline')}">
         <span class="dot"></span>
-        <span id="bridge-text">${store.bridgeConnected ? t('bridgeOnline') : store.isOnlineStaticHost() ? t('onlineMode') : t('bridgeOffline')}</span>
       </div>
-
-      <button id="btn-focus-mode" class="btn btn-icon" title="${t('focusModeTip')}">⛶</button>
+      <button id="btn-focus-mode" class="btn btn-icon" title="${t('focusModeTip')}">${glyphIcon('⛶')}</button>
 
       <button id="btn-toggle-right-sidebar" class="btn btn-icon" title="${t('sidebarToggleTip')}">
         ${isRightSidebarCollapsed ? t('sidebarExpandBtn') : '▶'}
@@ -1382,46 +1349,9 @@ function renderTopBarNow(): void {
   });
   document.getElementById('btn-focus-mode')!.onclick = () => setFocusMode(true);
 
-  topbar.querySelectorAll<HTMLButtonElement>('[data-dim]').forEach((btn) => {
-    btn.onclick = () => {
-      const nextDim = btn.dataset.dim as GameDimensionMode;
-      store.setDimensionMode(nextDim);
-      // 搭建模式的单主视口跟着关卡维度走：3D → 3D 视口，横版 → 断面，俯视 → 俯视图
-      if (workspaceMode === 'build') {
-        store.layout = defaultLayoutFor('build');
-        modeLayouts.build = store.layout;
-        persistPanelToggles();
-      }
-      applyViewportLayout();
-    };
-  });
-
   document.getElementById('level-name-input')!.onchange = (e) => {
     store.doc.metadata.name = (e.target as HTMLInputElement).value;
     store.notify(true);
-  };
-
-  document.getElementById('template-select')!.onchange = (e) => {
-    const sel = e.target as HTMLSelectElement;
-    const val = sel.value;
-    sel.value = '';
-    if (val === 'courtyard') store.setDocument(createTacticalCourtyardLevel(), true, true);
-    else if (val === 'ruins') store.setDocument(createVerticalRuinsLevel(), true, true);
-    else if (val === 'starter') store.setDocument(createStarterLevel(), true, true);
-    else if (val.startsWith('room:')) {
-      const roomId = val.replace('room:', '');
-      const doc = createSceneFromRoomTemplate(roomId);
-      store.setDocument(doc, true, true);
-    }
-  };
-
-  document.getElementById('btn-open-theme-studio')!.onclick = () => {
-    if (isThemeStudioOpen) {
-      closeThemeStudio();
-      return;
-    }
-    openThemeStudio();
-    renderTopBar();
   };
 
   document.getElementById('btn-app-menu')!.onclick = (e) => {
@@ -1429,22 +1359,6 @@ function renderTopBarNow(): void {
     setAppMenuOpen(!isAppMenuOpen);
   };
   document.getElementById('btn-cmd-palette')!.onclick = () => setCommandPaletteOpen(true);
-
-  const langSel = document.getElementById('lang-select') as HTMLSelectElement | null;
-  if (langSel) {
-    langSel.onchange = () => {
-      setLang(langSel.value as LangCode);
-      renderAllUI();
-    };
-  }
-
-  document.getElementById('layout-select')!.onchange = (e) => {
-    store.layout = (e.target as HTMLSelectElement).value as ViewportLayout;
-    modeLayouts[workspaceMode] = store.layout;
-    persistPanelToggles();
-    applyViewportLayout();
-    store.notify(false);
-  };
 
   document.getElementById('btn-undo')!.onclick = () => store.undo();
   document.getElementById('btn-redo')!.onclick = () => store.redo();
@@ -1464,28 +1378,24 @@ function renderTopBarNow(): void {
 
   // Update viewport headers
   document.getElementById('vp3d-title')!.textContent = t('vp3DHeader');
-  document.getElementById('btn-pip3d')!.innerHTML = iconLabel(t('vp3DPiP'));
+  document.getElementById('btn-pip3d')!.innerHTML = iconLabel(ti('vp3DPiP'));
   document.getElementById('btn-pip3d')!.classList.toggle('on', vp3D.showPlayerPiP);
-  document.getElementById('btn-clip3d')!.innerHTML = iconLabel(t('vp3DClip'));
+  document.getElementById('btn-clip3d')!.innerHTML = iconLabel(ti('vp3DClip'));
   document.getElementById('btn-clip3d')!.classList.toggle('on', Boolean(store.doc.sectionPlane.clip3D));
   document.getElementById('btn-reset-3d')!.textContent = t('vpResetCam');
   document.getElementById('vptop-title')!.textContent = t('vpTopHeader');
   document.getElementById('btn-reset-top')!.textContent = t('vpResetCam');
   document.getElementById('vpsec-title')!.textContent = t('vpSecHeader');
-  document.getElementById('btn-flip-sec')!.innerHTML = iconLabel(t('vpSecFlip'));
+  document.getElementById('btn-flip-sec')!.innerHTML = iconLabel(ti('vpSecFlip'));
   document.getElementById('btn-reset-sec')!.textContent = t('vpResetCam');
-  document.getElementById('status-right')!.textContent = t('statusShortcuts');
-  document.getElementById('status-right')!.title = t('statusShortcuts');
   const shortcutsBtn = document.getElementById('btn-shortcuts');
   if (shortcutsBtn) {
     shortcutsBtn.textContent = t('shortcutsBtn');
-    shortcutsBtn.title = `${t('shortcutsCmd')} (?)`;
+    // 常用快捷键说明收进悬停提示，状态栏不再常驻整行文字
+    shortcutsBtn.title = `${t('statusShortcuts')}\n${t('shortcutsCmd')} (?)`;
   }
-  const sbHint = document.querySelector<HTMLElement>('#sidebar-toolbar .sidebar-toolbar-hint');
-  if (sbHint) {
-    sbHint.textContent = t('cardCollapseHint');
-    sbHint.title = t('cardCollapseHint');
-  }
+  const sbToolbar = document.getElementById('sidebar-toolbar');
+  if (sbToolbar) sbToolbar.title = t('cardCollapseHint');
   const btnExpandAll = document.getElementById('btn-expand-all-cards');
   if (btnExpandAll) btnExpandAll.textContent = t('expandAllBtn');
   const btnCollapseAll = document.getElementById('btn-collapse-all-cards');
@@ -1530,11 +1440,11 @@ function renderSidebarTabs(): void {
   const tabsEl = document.getElementById('sidebar-tabs')!;
   const tabLabels: Record<SidebarTab, string> = {
     inspector: t('tabInspector'),
-    metrics: t('tabMetrics'),
+    outliner: t('tabOutliner'),
     audit: t('tabAudit'),
-    ai: t('tabAI'),
+    metrics: t('tabMetrics'),
   };
-  const allTabs: SidebarTab[] = ['inspector', 'metrics', 'audit', 'ai'];
+  const allTabs = SIDEBAR_TABS;
   patchTarget(tabsEl).html = allTabs
     .map(
       (tab) =>
@@ -1563,6 +1473,9 @@ function renderLeftDockNow(): void {
   const tool = store.activeTool;
   const tf = store.transformMode;
   const cd = store.creationDefaults;
+  // 创建参数只在使用体块绘制工具时出现；语义色板在绘制或选中体块时出现（可直接改选中体块的语义）
+  const isCreating = CREATE_TOOLS.includes(tool);
+  const showRoles = isCreating || Boolean(store.getSelectedBlock());
 
   patchTarget(dock, prepareDockMarkup).html = `
     <div class="dock-section ${collapsedDockSections.has('sec1') ? 'collapsed' : ''}" data-dock-sec="sec1" data-key="dock-sec1">
@@ -1573,19 +1486,16 @@ function renderLeftDockNow(): void {
       <div class="dock-section-body">
         <div class="tool-grid">
           <button class="tool-btn full ${tool === 'select' ? 'active' : ''}" data-tool="select">
-            ${t('toolSelect')}
+            ${iconLabel(ti('toolSelect'))}
           </button>
           <button class="tool-btn ${tf === 'translate' ? 'active' : ''}" data-tf="translate">
-            ${t('tfTranslate')}
+            ${iconLabel(ti('tfTranslate'))}
           </button>
           <button class="tool-btn ${tf === 'rotate' ? 'active' : ''}" data-tf="rotate">
-            ${t('tfRotate')}
+            ${iconLabel(ti('tfRotate'))}
           </button>
           <button class="tool-btn ${tf === 'scale' ? 'active' : ''}" data-tf="scale">
-            ${t('tfScale')}
-          </button>
-          <button class="tool-btn" id="btn-dock-frame" style="border-color:rgba(250,204,21,0.5);">
-            ${t('btnFrameSel')}
+            ${iconLabel(ti('tfScale'))}
           </button>
         </div>
       </div>
@@ -1599,24 +1509,27 @@ function renderLeftDockNow(): void {
       <div class="dock-section-body">
         <div class="tool-grid">
           <button class="tool-btn ${tool === 'draw_box' ? 'active' : ''}" data-tool="draw_box">
-            ${t('toolBox')}
+            ${iconLabel(ti('toolBox'))}
           </button>
           <button class="tool-btn ${tool === 'draw_ramp' ? 'active' : ''}" data-tool="draw_ramp">
-            ${t('toolRamp')}
+            ${iconLabel(ti('toolRamp'))}
           </button>
           <button class="tool-btn ${tool === 'draw_stairs' ? 'active' : ''}" data-tool="draw_stairs">
-            ${t('toolStairs')}
+            ${iconLabel(ti('toolStairs'))}
           </button>
           <button class="tool-btn ${tool === 'draw_arch' ? 'active' : ''}" data-tool="draw_arch">
-            ${t('toolArch')}
+            ${iconLabel(ti('toolArch'))}
           </button>
           <button class="tool-btn full ${tool === 'draw_cylinder' ? 'active' : ''}" data-tool="draw_cylinder">
-            ${t('toolCylinder')}
+            ${iconLabel(ti('toolCylinder'))}
           </button>
         </div>
 
+        ${
+          isCreating
+            ? `
         <button class="btn btn-primary" id="btn-quick-spawn-3d" style="width:100%;justify-content:center;margin-top:2px;">
-          ${t('quickSpawn3D')}
+          ${iconLabel(ti('quickSpawn3D'))}
         </button>
 
         <div class="form-row" style="margin-top:2px;">
@@ -1635,8 +1548,15 @@ function renderLeftDockNow(): void {
             <input id="dock-height" type="number" step="0.25" min="0.2" value="${cd.height}" title="Height (m)" />
           </div>
         </div>
+        `
+            : ''
+        }
       </div>
     </div>
+
+    ${
+      showRoles
+        ? `
 
     <div class="dock-section ${collapsedDockSections.has('sec_role') ? 'collapsed' : ''}" data-dock-sec="sec_role" data-key="dock-sec_role">
       <div class="dock-section-header">
@@ -1658,13 +1578,15 @@ function renderLeftDockNow(): void {
             .join('')}
         </div>
 
-        <!-- Custom Block Creation Color Override -->
+        ${
+          isCreating
+            ? `
         <div class="dock-title" style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
           <span>${t('customColorTitle')}</span>
           ${
             cd.customColor
-              ? `<button class="chip-toggle" id="dock-clear-color" style="padding:1px 5px;font-size:9px;">${t('resetRoleColor')}</button>`
-              : `<span style="font-size:9px;color:var(--text-muted);">${t('followRoleColor')}</span>`
+              ? `<button class="chip-toggle" id="dock-clear-color" style="padding:1px 5px;font-size:11px;">${t('resetRoleColor')}</button>`
+              : `<span style="font-size:11px;color:var(--text-muted);">${t('followRoleColor')}</span>`
           }
         </div>
         <div class="swatch-row">
@@ -1674,8 +1596,14 @@ function renderLeftDockNow(): void {
               `<span class="swatch-dot ${cd.customColor === hex ? 'active' : ''}" data-dock-swatch="${hex}" style="background:${hex}" title="${hex}"></span>`
           ).join('')}
         </div>
+        `
+            : ''
+        }
       </div>
     </div>
+    `
+        : ''
+    }
 
     <div class="dock-section ${collapsedDockSections.has('sec3') ? 'collapsed' : ''}" data-dock-sec="sec3" data-key="dock-sec3">
       <div class="dock-section-header">
@@ -1685,22 +1613,22 @@ function renderLeftDockNow(): void {
       <div class="dock-section-body">
         <div class="tool-grid">
           <button class="tool-btn full ${tool === 'edit_section' ? 'active' : ''}" data-tool="edit_section">
-            ${t('toolSection')}
+            ${iconLabel(ti('toolSection'))}
           </button>
           <button class="tool-btn full ${tool === 'measure_jump' ? 'active' : ''}" data-tool="measure_jump">
-            ${t('toolJump')}
+            ${iconLabel(ti('toolJump'))}
           </button>
           <button class="tool-btn full ${tool === 'measure_ruler' ? 'active' : ''}" data-tool="measure_ruler">
-            ${t('toolRuler')}
+            ${iconLabel(ti('toolRuler'))}
           </button>
           <button class="tool-btn full ${tool === 'add_enemy_waypoint' ? 'active' : ''}" data-tool="add_enemy_waypoint">
-            ${t('toolEnemyWP')}
+            ${iconLabel(ti('toolEnemyWP'))}
           </button>
           <button class="tool-btn ${tool === 'place_poi' ? 'active' : ''}" data-tool="place_poi">
-            ${t('toolPOI')}
+            ${iconLabel(ti('toolPOI'))}
           </button>
           <button class="tool-btn ${tool === 'draw_path' ? 'active' : ''}" data-tool="draw_path">
-            ${t('toolPath')}
+            ${iconLabel(ti('toolPath'))}
           </button>
         </div>
 
@@ -1778,11 +1706,8 @@ function renderLeftDockNow(): void {
     };
   });
 
-  document.getElementById('btn-dock-frame')!.onclick = () => {
-    store.requestFrameSelected();
-  };
-
-  document.getElementById('btn-quick-spawn-3d')!.onclick = () => {
+  const quickSpawnBtn = document.getElementById('btn-quick-spawn-3d');
+  if (quickSpawnBtn) quickSpawnBtn.onclick = () => {
     const mapType: Record<string, BlockType> = {
       draw_box: 'box',
       draw_ramp: 'ramp',
@@ -1921,37 +1846,80 @@ function renderOverlayBar(): void {
   const bar = document.getElementById('overlay-bar')!;
   const ov = store.overlays;
 
+  // 渐进披露：搭建模式只露出搭建相关图层；视野/动线/跳跃/热力属于分析图层，
+  // 在分析模式下直接显示，搭建模式下收进「分析图层」开关里（已开启的数量会标在上面）
+  const chip = (key: keyof typeof ov, label: string) =>
+    `<button class="chip-toggle ${ov[key] ? 'on' : ''}" data-ov="${key}" data-key="ov-${key}">${t(label)}</button>`;
+  const analysisKeys: [keyof typeof ov, string][] = [
+    ['showVisionCones', 'ovVision'],
+    ['showFlowPaths', 'ovFlow'],
+    ['showJumpArcs', 'ovJump'],
+    ['elevationHeatmap', 'ovHeat'],
+  ];
+  const analysisOnCount = analysisKeys.filter(([k]) => ov[k]).length;
+  const showAnalysisChips = workspaceMode === 'analyze' || isAnalysisLayersOpen;
+
   patchTarget(bar).html = `
     <div class="overlay-group">
-      <span style="color:var(--text-muted);font-weight:600;font-size:10px;">${t('ovLabel')}</span>
-      <button class="chip-toggle ${ov.showGrid ? 'on' : ''}" data-ov="showGrid" data-key="ov-showGrid">${t('ovGrid')}</button>
-      <button class="chip-toggle ${ov.showVisionCones ? 'on' : ''}" data-ov="showVisionCones" data-key="ov-showVisionCones">${t('ovVision')}</button>
-      <button class="chip-toggle ${ov.showFlowPaths ? 'on' : ''}" data-ov="showFlowPaths" data-key="ov-showFlowPaths">${t('ovFlow')}</button>
-      <button class="chip-toggle ${ov.showJumpArcs ? 'on' : ''}" data-ov="showJumpArcs" data-key="ov-showJumpArcs">${t('ovJump')}</button>
-      <button class="chip-toggle ${ov.showDesignNotes ? 'on' : ''}" data-ov="showDesignNotes" data-key="ov-showDesignNotes">${t('ovNotes')}</button>
-      <button class="chip-toggle ${ov.showScaleHuman ? 'on' : ''}" data-ov="showScaleHuman" data-key="ov-showScaleHuman">${t('ovHuman')}</button>
-      <button class="chip-toggle ${ov.elevationHeatmap ? 'on' : ''}" data-ov="elevationHeatmap" data-key="ov-elevationHeatmap">${t('ovHeat')}</button>
+      <span style="color:var(--text-muted);font-weight:600;font-size:11px;">${t('ovLabel')}</span>
+      ${chip('showGrid', 'ovGrid')}
+      ${chip('showDesignNotes', 'ovNotes')}
+      ${chip('showScaleHuman', 'ovHuman')}
+      ${
+        workspaceMode === 'analyze'
+          ? ''
+          : `<button class="chip-toggle ghost ${isAnalysisLayersOpen ? 'open' : ''}" id="btn-analysis-layers" data-key="ov-more">${t('ovMoreAnalysis')}${analysisOnCount ? ` · ${analysisOnCount}` : ''} ${isAnalysisLayersOpen ? '‹' : '›'}</button>`
+      }
+      ${showAnalysisChips ? analysisKeys.map(([k, label]) => chip(k, label)).join('') : ''}
     </div>
 
     <div class="overlay-group">
-      <span style="color:var(--text-muted);font-size:10px;">${t('snapLabel')}</span>
-      <select id="snap-grid-select" class="select-pill" style="padding:2px 6px;font-size:10px;">
+      <span style="color:var(--text-muted);font-size:11px;">${t('snapLabel')}</span>
+      <select id="snap-grid-select" class="select-pill" style="padding:2px 6px;font-size:11px;">
         <option value="0.25" ${store.doc.metadata.gridSize === 0.25 ? 'selected' : ''}>0.25m</option>
         <option value="0.5" ${store.doc.metadata.gridSize === 0.5 ? 'selected' : ''}>0.5m</option>
         <option value="1" ${store.doc.metadata.gridSize === 1 ? 'selected' : ''}>1.0m</option>
         <option value="2" ${store.doc.metadata.gridSize === 2 ? 'selected' : ''}>2.0m</option>
       </select>
 
-      <span style="color:var(--text-muted);font-size:10px;margin-left:6px;">${t('floorFilterLabel')}</span>
-      <select id="floor-filter-select" class="select-pill" style="padding:2px 6px;font-size:10px;">
+      <span style="color:var(--text-muted);font-size:11px;margin-left:6px;">${t('floorFilterLabel')}</span>
+      <select id="floor-filter-select" class="select-pill" style="padding:2px 6px;font-size:11px;">
         <option value="all" ${ov.floorFilter === 'all' ? 'selected' : ''}>${t('floorAll')}</option>
         <option value="-1" ${ov.floorFilter === -1 ? 'selected' : ''}>B1 (-1)</option>
         <option value="0" ${ov.floorFilter === 0 ? 'selected' : ''}>1F (0)</option>
         <option value="1" ${ov.floorFilter === 1 ? 'selected' : ''}>2F (+1)</option>
         <option value="2" ${ov.floorFilter === 2 ? 'selected' : ''}>3F (+2)</option>
       </select>
+
+      <div class="layout-seg" role="group" aria-label="${t('grpLayout')}">
+        ${(
+          [
+            ['split_3d_2d', '🪟', 'layoutSplit'],
+            ['only_3d', '🧊', 'layout3D'],
+            ['only_top', '🗺', 'layoutTop'],
+            ['only_section', '✂', 'layoutSec'],
+          ] as [ViewportLayout, string, string][]
+        )
+          .map(
+            ([layout, glyph, key]) =>
+              `<button class="layout-seg-btn ${store.layout === layout ? 'active' : ''}" data-layout="${layout}" data-key="layout-${layout}" title="${t(key)}">${glyphIcon(glyph)}</button>`
+          )
+          .join('')}
+      </div>
     </div>
   `;
+
+  const moreBtn = document.getElementById('btn-analysis-layers');
+  if (moreBtn) {
+    moreBtn.onclick = () => {
+      isAnalysisLayersOpen = !isAnalysisLayersOpen;
+      renderOverlayBar();
+    };
+  }
+
+  bar.querySelectorAll<HTMLButtonElement>('[data-layout]').forEach((btn) => {
+    btn.onclick = () => setViewportLayout(btn.dataset.layout as ViewportLayout);
+  });
 
   bar.querySelectorAll<HTMLButtonElement>('[data-ov]').forEach((btn) => {
     btn.onclick = () => {
@@ -1996,7 +1964,9 @@ function renderFloatingNoteCard(): void {
 
   // 备注卡的输入框是边输入边写回 store 的；如果每次按键都重绘卡片，输入框会被替换、
   // 焦点丢失（中文输入法的候选也会被打断）。同一对象、展开状态下正在输入时保持现有 DOM。
-  const cardStateKey = `${blk ? 'block' : 'poi'}:${(blk || poi)!.id}:${isNoteCardExpanded ? 1 : 0}`;
+  const cardOpen = isNoteCardOpen || isNoteCardExpanded;
+  card.classList.toggle('compact', !cardOpen);
+  const cardStateKey = `${blk ? 'block' : 'poi'}:${(blk || poi)!.id}:${isNoteCardExpanded ? 1 : 0}:${cardOpen ? 1 : 0}`;
   const focusedEl = document.activeElement;
   if (
     isNoteCardExpanded &&
@@ -2021,52 +1991,56 @@ function renderFloatingNoteCard(): void {
     : (POI_META[poi!.category] || POI_META.objective).color;
   const badgeText = blk
     ? roleLabel(blk.role, true)
-    : `${(POI_META[poi!.category] || POI_META.objective).icon} ${poiLabel(poi!.category)}`;
-  const subMeta = blk ? `(${blk.size.join('×')}m · ${blk.floor}F)` : `(${poi!.position.map((v) => v.toFixed(1)).join(', ')})`;
+    : poiLabel(poi!.category);
   const linkedTarget = obj.linkedId ? allTargets.find((tItem) => tItem.id === obj.linkedId) : null;
 
   patchTarget(card).html = `
     <div class="fnc-header">
       <div class="fnc-title">
         <span class="fnc-role-badge" style="background:${badgeColor};">${badgeText}</span>
-        <span>${isBlk ? '🧱' : '📍'} ${obj.name}</span>
-        <span style="font-size:10px;color:#94a3b8;font-family:'JetBrains Mono',monospace;">${subMeta}</span>
+        <span class="fnc-name">${obj.name}</span>
         ${
           obj.designTag
-            ? `<span style="font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.2);border:1px solid var(--accent);color:#e0f2fe;">🏷️ ${obj.designTag}</span>`
+            ? `<span style="font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.2);border:1px solid var(--accent);color:#e0f2fe;">${cleanLabel(obj.designTag)}</span>`
             : ''
         }
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
-        <button class="chip-toggle" id="fnc-focus-btn" title="镜头居中聚焦 (F)">🎯 聚焦</button>
-        <button class="chip-toggle ${isNoteCardExpanded ? 'on' : ''}" id="fnc-toggle-edit-btn">
-          ${isNoteCardExpanded ? '▲ 收起' : '✏️ 编辑备注'}
-        </button>
+        ${
+          isNoteCardExpanded
+            ? `<button class="chip-toggle on" id="fnc-toggle-edit-btn">${t('fncDone')}</button>`
+            : cardOpen
+            ? `<button class="chip-toggle" id="fnc-toggle-edit-btn">${t('fncEdit')}</button>
+               <button class="chip-toggle" id="fnc-open-btn" title="${t('fncCollapse')}">▾</button>`
+            : `<button class="chip-toggle ${obj.notes ? '' : 'muted'}" id="fnc-open-btn">${obj.notes ? t('fncNotes') : t('fncAddNote')}</button>`
+        }
         <button class="chip-toggle" id="fnc-close-btn" title="取消选中">✕</button>
       </div>
     </div>
 
     ${
-      !isNoteCardExpanded
+      !cardOpen
+        ? ''
+        : !isNoteCardExpanded
         ? `
       <div class="fnc-summary-line">
         ${
           obj.notes
-            ? `<div><b>💡 设计思路：</b>${obj.notes}</div>`
-            : `<div style="color:var(--text-muted);">💡 尚未填写设计思路 — 点击右上角「<b>✏️ 编辑备注</b>」可快速打标或记录设计意图</div>`
+            ? `<div><b>设计思路：</b>${obj.notes}</div>`
+            : `<div style="color:var(--text-muted);">${t('fncEmpty')}</div>`
         }
         ${
           obj.mechanicsTip || linkedTarget
-            ? `<div style="margin-top:2px;font-size:10px;color:#93c5fd;display:flex;gap:10px;flex-wrap:wrap;">
-                ${obj.mechanicsTip ? `<span>⚙️ <b>机制：</b>${obj.mechanicsTip}</span>` : ''}
-                ${linkedTarget ? `<span style="color:#d8b4fe;">🔑 <b>联动：</b>➔ ${linkedTarget.label}</span>` : ''}
+            ? `<div style="margin-top:2px;font-size:11px;color:#93c5fd;display:flex;gap:10px;flex-wrap:wrap;">
+                ${obj.mechanicsTip ? `<span><b>机制：</b>${obj.mechanicsTip}</span>` : ''}
+                ${linkedTarget ? `<span style="color:#d8b4fe;"><b>联动：</b>➔ ${linkedTarget.label}</span>` : ''}
               </div>`
             : ''
         }
       </div>
     `
         : `
-      <div style="font-size:10px;color:#38bdf8;font-weight:600;margin-top:2px;">🏷️ 一键标记设计定位:</div>
+      <div style="font-size:11px;color:#38bdf8;font-weight:600;margin-top:2px;">一键标记设计定位:</div>
       <div class="design-tag-chips">
         ${DESIGN_TAG_PRESETS.map(
           (p) => `
@@ -2078,19 +2052,19 @@ function renderFloatingNoteCard(): void {
       </div>
 
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>🏷️ 定位标签</label>
+        <label>定位标签</label>
         <input type="text" id="fnc-tag-in" placeholder="例如: 视觉引导地标 / 交叉火力掩体..." value="${obj.designTag || ''}" />
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;align-items:flex-start;">
-        <label style="padding-top:4px;">💡 设计思路</label>
+        <label style="padding-top:4px;">设计思路</label>
         <textarea id="fnc-note-in" rows="2" placeholder="这是什么？为什么放在这里？承担什么视线/动线/节奏作用？" style="min-height:42px;">${obj.notes || ''}</textarea>
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>⚙️ 玩法提示</label>
+        <label>玩法提示</label>
         <input type="text" id="fnc-tip-in" placeholder="例如: 可翻越 / 炸药桶 / 单向跳台..." value="${obj.mechanicsTip || ''}" />
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>🔑 机关联动</label>
+        <label>机关联动</label>
         <select id="fnc-link-in">
           <option value="">-- 无关联机关/锁门 --</option>
           ${allTargets
@@ -2103,14 +2077,27 @@ function renderFloatingNoteCard(): void {
     }
   `;
 
-  document.getElementById('fnc-focus-btn')!.onclick = () => {
-    store.requestFrameSelected();
-  };
-
-  document.getElementById('fnc-toggle-edit-btn')!.onclick = () => {
-    isNoteCardExpanded = !isNoteCardExpanded;
-    renderFloatingNoteCard();
-  };
+  const fncEditBtn = document.getElementById('fnc-toggle-edit-btn');
+  if (fncEditBtn) {
+    fncEditBtn.onclick = () => {
+      isNoteCardExpanded = !isNoteCardExpanded;
+      if (isNoteCardExpanded) isNoteCardOpen = true;
+      renderFloatingNoteCard();
+    };
+  }
+  const fncOpenBtn = document.getElementById('fnc-open-btn');
+  if (fncOpenBtn) {
+    fncOpenBtn.onclick = () => {
+      if (!cardOpen && !obj.notes) {
+        // 还没有备注：直接进入编辑
+        isNoteCardOpen = true;
+        isNoteCardExpanded = true;
+      } else {
+        isNoteCardOpen = !cardOpen;
+      }
+      renderFloatingNoteCard();
+    };
+  }
 
   document.getElementById('fnc-close-btn')!.onclick = () => {
     store.setSelection(null);
@@ -2166,12 +2153,13 @@ function renderSidebarNow(): void {
   const container = document.getElementById('sidebar-content')!;
   if (activeSidebarTab === 'inspector') {
     renderInspectorTab(container);
+  } else if (activeSidebarTab === 'outliner') {
+    renderOutlinerTab(container);
   } else if (activeSidebarTab === 'metrics') {
     renderMetricsTab(container);
-  } else if (activeSidebarTab === 'audit') {
-    renderAuditTab(container);
   } else {
-    renderAITab(container);
+    renderAuditTab(container);
+    bindAnalysisToolCards(container);
   }
   enhanceCollapsibleCards(container);
   bindNumberInputs(container);
@@ -2202,14 +2190,19 @@ function renderSidebarNow(): void {
 function renderInspectorTab(container: HTMLElement): void {
   const blk = store.getSelectedBlock();
   const poi = store.getSelectedPOI();
-  const sec = store.doc.sectionPlane;
-
+  // 未选中时显示关卡概览，而不是一段操作说明
+  const floors = Array.from(new Set(store.doc.blocks.map((b) => b.floor))).sort((a, b) => a - b);
   let selectionCardHTML = `
     <div class="panel-card">
-      <div class="card-title"><span>${t('noSelectionTitle')}</span></div>
-      <div style="color:var(--text-muted);line-height:1.5;">
-        ${t('noSelectionHint')}
+      <div class="card-title"><span>${t('levelOverviewTitle')}</span></div>
+      <div class="overview-grid">
+        <span>${t('lblName')}</span><b>${escapeHTML(store.doc.metadata.name)}</b>
+        <span>${t('grpDimension')}</span><b>${dimShortLabel(store.getDimensionMode())}</b>
+        <span>${t('ovBlocks')}</span><b>${store.doc.blocks.length}</b>
+        <span>${t('ovPois')}</span><b>${store.doc.pois.length}</b>
+        <span>${t('ovFloors')}</span><b>${floors.length ? floors.map(floorLabel).join(' / ') : '—'}</b>
       </div>
+      <div class="empty-hint">${t('noSelectionShort')}</div>
     </div>
   `;
 
@@ -2223,7 +2216,7 @@ function renderInspectorTab(container: HTMLElement): void {
         <div class="card-title">
           <span>${t('blockProps')} (${blk.id})</span>
           <div style="display:flex;gap:4px;">
-            <button class="btn" id="ins-frame-blk" title="Frame (F)">🎯 F</button>
+            <button class="btn" id="ins-frame-blk" title="${t('frameShort')} (F)">${glyphIcon('🎯')}</button>
             <button class="btn" id="ins-dup-blk">${t('dupBtn')}</button>
             <button class="btn" id="ins-del-blk" style="color:#fca5a5;">${t('delBtn')}</button>
           </div>
@@ -2235,11 +2228,20 @@ function renderInspectorTab(container: HTMLElement): void {
         <div class="form-row">
           <label>${t('lblType')}</label>
           <select id="ins-blk-type">
-            <option value="box" ${blk.type === 'box' ? 'selected' : ''}>Box</option>
-            <option value="ramp" ${blk.type === 'ramp' ? 'selected' : ''}>Ramp</option>
-            <option value="stairs" ${blk.type === 'stairs' ? 'selected' : ''}>Stairs</option>
-            <option value="arch" ${blk.type === 'arch' ? 'selected' : ''}>Arch</option>
-            <option value="cylinder" ${blk.type === 'cylinder' ? 'selected' : ''}>Cylinder</option>
+            ${(
+              [
+                ['box', 'toolBox'],
+                ['ramp', 'toolRamp'],
+                ['stairs', 'toolStairs'],
+                ['arch', 'toolArch'],
+                ['cylinder', 'toolCylinder'],
+              ] as [BlockType, string][]
+            )
+              .map(
+                ([v, key]) =>
+                  `<option value="${v}" ${blk.type === v ? 'selected' : ''}>${t(key).replace(/\s*\([A-Z]\)$/, '')}</option>`
+              )
+              .join('')}
           </select>
         </div>
         <div class="form-row">
@@ -2283,9 +2285,9 @@ function renderInspectorTab(container: HTMLElement): void {
         </div>
         ${
           slopeDeg
-            ? `<div style="font-size:11px;color:${
+            ? `<div style="font-size:12px;color:${
                 Number(slopeDeg) > store.doc.metricsProfile.maxSlopeAngle ? '#ef4444' : '#38bdf8'
-              };">📐 Slope: <b>${slopeDeg}°</b> (Max ${store.doc.metricsProfile.maxSlopeAngle}°)</div>`
+              };">${t('slopeLbl')} <b>${slopeDeg}°</b> / ${t('slopeMax')} ${store.doc.metricsProfile.maxSlopeAngle}°</div>`
             : ''
         }
         <div class="form-row">
@@ -2293,7 +2295,7 @@ function renderInspectorTab(container: HTMLElement): void {
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <input type="color" id="ins-blk-color" class="color-picker-input" value="${blk.color || ROLE_META[blk.role].color}" />
-              <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-muted);">${blk.color || t('defaultRoleColor')}</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-muted);">${blk.color || t('defaultRoleColor')}</span>
               ${
                 blk.color
                   ? `<button class="chip-toggle" id="ins-blk-color-reset" style="margin-left:auto;">${t('resetDefaultBtn')}</button>`
@@ -2350,9 +2352,9 @@ function renderInspectorTab(container: HTMLElement): void {
     selectionCardHTML = `
       <div class="panel-card">
         <div class="card-title">
-          <span>📍 POI (${poi.id})</span>
+          <span>POI (${poi.id})</span>
           <div style="display:flex;gap:4px;">
-            <button class="btn" id="ins-frame-poi" title="Frame (F)">🎯 F</button>
+            <button class="btn" id="ins-frame-poi" title="${t('frameShort')} (F)">${glyphIcon('🎯')}</button>
             <button class="btn" id="ins-del-poi" style="color:#fca5a5;">${t('delBtn')}</button>
           </div>
         </div>
@@ -2456,15 +2458,15 @@ function renderInspectorTab(container: HTMLElement): void {
             <input type="number" step="0.5" min="0" max="25" id="ins-pvis-periph" value="${mp.playerPeripheralRange ?? 5.0}" />
           </div>
 
-          <div style="font-size:10px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
-            <div>🎥 <b>相机实际机位</b>: (${playerRig.actualCamPos.join(', ')}) · 实际臂长 <b>${playerRig.effectiveDistance}m</b> / 设定 ${playerRig.idealDistance}m</div>
+          <div style="font-size:11px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
+            <div><b>相机实际机位</b>: (${playerRig.actualCamPos.join(', ')}) · 实际臂长 <b>${playerRig.effectiveDistance}m</b> / 设定 ${playerRig.idealDistance}m</div>
             ${
               playerRig.springArmClipped
                 ? `<div style="color:#f59e0b;">⚠️ 弹簧臂被身后「<b>${playerRig.clippedByBlockName}</b>」遮挡，已自动前移防穿墙！</div>`
                 : `<div style="color:#86efac;">✓ 弹簧臂无穿墙遮挡 (Clear SpringArm)</div>`
             }
             <div style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">
-              <b>👁️ 玩家出生点视野目标检测 (${playerTargets.length})</b>:
+              <b>玩家出生点视野目标检测 (${playerTargets.length})</b>:
               ${playerTargets
                 .map(
                   (pt) =>
@@ -2476,7 +2478,7 @@ function renderInspectorTab(container: HTMLElement): void {
                         : pt.status === 'occluded'
                         ? '#f59e0b'
                         : '#94a3b8'
-                    };">• ${pt.name}: ${pt.statusLabel}</div>`
+                    };">• ${pt.name}: ${cleanLabel(pt.statusLabel)}</div>`
                 )
                 .join('')}
             </div>
@@ -2532,8 +2534,8 @@ function renderInspectorTab(container: HTMLElement): void {
             <button class="btn" id="btn-ins-clear-wp" style="color:#fca5a5;">${t('clearWPBtn')}</button>
           </div>
 
-          <div style="font-size:10px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
-            <div>🚩 <b>巡逻点 (${ec.waypoints.length})</b> · A* 巡逻总程: <b>${patrolTotalDist.toFixed(1)}m</b> (${(patrolTotalDist / Math.max(0.5, ec.patrolSpeed)).toFixed(1)}s)</div>
+          <div style="font-size:11px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
+            <div><b>巡逻点 (${ec.waypoints.length})</b> · A* 巡逻总程: <b>${patrolTotalDist.toFixed(1)}m</b> (${(patrolTotalDist / Math.max(0.5, ec.patrolSpeed)).toFixed(1)}s)</div>
             <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
               ${ec.waypoints
                 .map(
@@ -2551,8 +2553,8 @@ function renderInspectorTab(container: HTMLElement): void {
                 ? `<div style="margin-top:6px;padding-top:5px;border-top:1px solid var(--border);color:${
                     det.status === 'detected_visual' ? '#ef4444' : det.status === 'detected_hearing' ? '#f59e0b' : '#22c55e'
                   };">
-                    🎯 <b>实时索敌判定 (${targetPOI?.name})</b>: ${det.statusLabel} (直线 ${det.distance}m)<br/>
-                    🧭 <b>A* 追击寻路距离</b>: <b>${det.chaseDistance}m</b> (预计追击耗时 <b>${det.chaseTimeSec}s</b>)
+                    <b>实时索敌判定 (${targetPOI?.name})</b>: ${cleanLabel(det.statusLabel)} (直线 ${det.distance}m)<br/>
+                    <b>A* 追击寻路距离</b>: <b>${det.chaseDistance}m</b> (预计追击耗时 <b>${det.chaseTimeSec}s</b>)
                   </div>`
                 : ''
             }
@@ -2563,119 +2565,7 @@ function renderInspectorTab(container: HTMLElement): void {
     `;
   }
 
-  const sightlines = store.doc.sightlines || [];
-
-  patchTarget(container, prepareSidebarMarkup).html = `
-    ${selectionCardHTML}
-
-    <div class="panel-card">
-      <div class="card-title">
-        <span>${t('sightlineListTitle')} (${sightlines.length})</span>
-        <button class="btn" id="btn-start-ruler-tool" style="padding:2px 7px;font-size:10px;">${t('addSightlineBtn')}</button>
-      </div>
-      ${
-        sightlines.length === 0
-          ? `<div style="font-size:10px;color:var(--text-muted);">${t('sightlineEmptyHint')}</div>`
-          : sightlines
-              .map((s) => {
-                const { from, to, fromLabel, toLabel } = resolveSightlineEndpoints(s, store.doc);
-                const res = raycastLevel3D(from, to, store.doc.blocks);
-                return `
-                  <div class="issue-item ${!res.blocked ? 'info' : 'error'}" style="padding:5px 7px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-weight:600;">${fromLabel} → ${toLabel} (${res.distance}m)</span>
-                      <button class="chip-toggle" data-del-sightline="${s.id}" style="color:#fca5a5;">×</button>
-                    </div>
-                    <div style="font-size:10px;color:${!res.blocked ? '#86efac' : '#fca5a5'};">
-                      ${!res.blocked ? '✓ 视线畅通 (Clear LOS)' : `✖ 在 ${res.hitDistance}m 处被「${res.hitBlockName}」遮挡`}
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')
-      }
-    </div>
-
-    <div class="panel-card">
-      <div class="card-title">
-        <span>✂ Section A—A'</span>
-      </div>
-      <div class="form-row">
-        <label>Start A (X,Z)</label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
-          <input type="number" step="0.5" id="sec-start-x" value="${sec.start[0]}" />
-          <input type="number" step="0.5" id="sec-start-z" value="${sec.start[1]}" />
-        </div>
-      </div>
-      <div class="form-row">
-        <label>End A' (X,Z)</label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
-          <input type="number" step="0.5" id="sec-end-x" value="${sec.end[0]}" />
-          <input type="number" step="0.5" id="sec-end-z" value="${sec.end[1]}" />
-        </div>
-      </div>
-      <div class="form-row">
-        <label>Slab Depth(m)</label>
-        <input type="number" step="1" min="1" max="50" id="sec-slab" value="${sec.slabDepth}" />
-      </div>
-      <div style="display:flex;gap:5px;">
-        <button class="btn" id="sec-align-x" style="flex:1;justify-content:center;">X-Axis Cut</button>
-        <button class="btn" id="sec-align-z" style="flex:1;justify-content:center;">Z-Axis Cut</button>
-      </div>
-    </div>
-
-    <div class="panel-card">
-      <div class="card-title">
-        <span>${t('outlinerTitle')} (${store.doc.blocks.length})</span>
-        <button class="btn" id="btn-clear-all" style="color:#fca5a5;padding:2px 6px;font-size:10px;">${t('clearSceneBtn')}</button>
-      </div>
-      <div class="outliner-list" id="outliner-list">
-        ${store.doc.blocks
-          .map((b) => {
-            const m = ROLE_META[b.role] || ROLE_META.walkable;
-            const isSel = store.selection?.kind === 'block' && store.selection.id === b.id;
-            return `
-              <div class="outliner-item ${isSel ? 'selected' : ''}" data-sel-kind="block" data-sel-id="${b.id}">
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="color-swatch" style="background:${b.color || m.color}"></span>
-                  <span>${b.name}</span>
-                </div>
-                <span style="color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:10px;">
-                  ${b.floor}F · ${b.size[0]}×${b.size[1]}×${b.size[2]}
-                </span>
-              </div>
-            `;
-          })
-          .join('')}
-        ${store.doc.pois
-          .map((p) => {
-            const m = POI_META[p.category] || POI_META.objective;
-            const isSel = store.selection?.kind === 'poi' && store.selection.id === p.id;
-            return `
-              <div class="outliner-item ${isSel ? 'selected' : ''}" data-sel-kind="poi" data-sel-id="${p.id}">
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="color-swatch" style="background:${m.color}"></span>
-                  <span>[POI] ${p.name}</span>
-                </div>
-                <span style="color:var(--text-muted);font-size:10px;">${p.enemyConfig ? '🤖 A*' : ''} ${p.showVision ? '👁️ LOS' : ''}</span>
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-    </div>
-  `;
-
-  document.getElementById('btn-start-ruler-tool')!.onclick = () => {
-    store.activeTool = 'measure_ruler';
-    store.notify(false);
-  };
-
-  container.querySelectorAll<HTMLButtonElement>('[data-del-sightline]').forEach((btn) => {
-    btn.onclick = () => {
-      store.dispatchAICommand({ action: 'delete_sightline', id: btn.dataset.delSightline! });
-    };
-  });
+  patchTarget(container, prepareSidebarMarkup).html = selectionCardHTML;
 
   if (blk) {
     const bindBlkPatch = (id: string, fn: (val: string) => Partial<typeof blk & object>) => {
@@ -2893,6 +2783,85 @@ function renderInspectorTab(container: HTMLElement): void {
     });
   }
 
+}
+
+
+/** 分析页顶部：视线标尺列表 + 断面 A—A' 参数（原先挤在属性页里） */
+function analysisToolCardsHTML(): string {
+  const sightlines = store.doc.sightlines || [];
+  const sec = store.doc.sectionPlane;
+  return `
+    <div class="panel-card">
+      <div class="card-title">
+        <span>${t('sightlineListTitle')} (${sightlines.length})</span>
+        <button class="btn" id="btn-start-ruler-tool" style="padding:2px 7px;font-size:11px;">${t('addSightlineBtn')}</button>
+      </div>
+      ${
+        sightlines.length === 0
+          ? `<div style="font-size:11px;color:var(--text-muted);">${t('sightlineEmptyHint')}</div>`
+          : sightlines
+              .map((s) => {
+                const { from, to, fromLabel, toLabel } = resolveSightlineEndpoints(s, store.doc);
+                const res = raycastLevel3D(from, to, store.doc.blocks);
+                return `
+                  <div class="issue-item ${!res.blocked ? 'info' : 'error'}" style="padding:5px 7px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="font-weight:600;">${fromLabel} → ${toLabel} (${res.distance}m)</span>
+                      <button class="chip-toggle" data-del-sightline="${s.id}" style="color:#fca5a5;">×</button>
+                    </div>
+                    <div style="font-size:11px;color:${!res.blocked ? '#86efac' : '#fca5a5'};">
+                      ${!res.blocked ? t('losClear') : `✖ 在 ${res.hitDistance}m 处被「${res.hitBlockName}」遮挡`}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')
+      }
+    </div>
+
+    <div class="panel-card">
+      <div class="card-title">
+        <span>${t('secCardTitle')}</span>
+      </div>
+      <div class="form-row">
+        <label>${t('secStart')}</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <input type="number" step="0.5" id="sec-start-x" value="${sec.start[0]}" />
+          <input type="number" step="0.5" id="sec-start-z" value="${sec.start[1]}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label>${t('secEnd')}</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <input type="number" step="0.5" id="sec-end-x" value="${sec.end[0]}" />
+          <input type="number" step="0.5" id="sec-end-z" value="${sec.end[1]}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label>${t('secDepth')}</label>
+        <input type="number" step="1" min="1" max="50" id="sec-slab" value="${sec.slabDepth}" />
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn" id="sec-align-x" style="flex:1;justify-content:center;">${t('secAlignX')}</button>
+        <button class="btn" id="sec-align-z" style="flex:1;justify-content:center;">${t('secAlignZ')}</button>
+      </div>
+    </div>
+
+  `;
+}
+
+function bindAnalysisToolCards(container: HTMLElement): void {
+  document.getElementById('btn-start-ruler-tool')!.onclick = () => {
+    store.activeTool = 'measure_ruler';
+    store.notify(false);
+  };
+
+  container.querySelectorAll<HTMLButtonElement>('[data-del-sightline]').forEach((btn) => {
+    btn.onclick = () => {
+      store.dispatchAICommand({ action: 'delete_sightline', id: btn.dataset.delSightline! });
+    };
+  });
+
   const updateSec = () => {
     const sx = Number((document.getElementById('sec-start-x') as HTMLInputElement).value) || 0;
     const sz = Number((document.getElementById('sec-start-z') as HTMLInputElement).value) || 0;
@@ -2915,6 +2884,53 @@ function renderInspectorTab(container: HTMLElement): void {
   document.getElementById('sec-align-z')!.onclick = () => {
     store.dispatchAICommand({ action: 'set_section', section: { start: [0, 15], end: [0, -15] } });
   };
+
+}
+
+/** 大纲页：场景中全部体块与标记点 */
+function renderOutlinerTab(container: HTMLElement): void {
+  patchTarget(container, prepareSidebarMarkup).html = `
+    <div class="panel-card">
+      <div class="card-title">
+        <span>${t('outlinerTitle')} (${store.doc.blocks.length})</span>
+        <button class="btn" id="btn-clear-all" style="color:#fca5a5;padding:2px 6px;font-size:11px;">${t('clearSceneBtn')}</button>
+      </div>
+      <div class="outliner-list" id="outliner-list">
+        ${store.doc.blocks
+          .map((b) => {
+            const m = ROLE_META[b.role] || ROLE_META.walkable;
+            const isSel = store.selection?.kind === 'block' && store.selection.id === b.id;
+            return `
+              <div class="outliner-item ${isSel ? 'selected' : ''}" data-sel-kind="block" data-sel-id="${b.id}">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="color-swatch" style="background:${b.color || m.color}"></span>
+                  <span>${b.name}</span>
+                </div>
+                <span style="color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:11px;">
+                  ${floorLabel(b.floor)} · ${b.size[0]}×${b.size[1]}×${b.size[2]}
+                </span>
+              </div>
+            `;
+          })
+          .join('')}
+        ${store.doc.pois
+          .map((p) => {
+            const m = POI_META[p.category] || POI_META.objective;
+            const isSel = store.selection?.kind === 'poi' && store.selection.id === p.id;
+            return `
+              <div class="outliner-item ${isSel ? 'selected' : ''}" data-sel-kind="poi" data-sel-id="${p.id}">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="color-swatch" style="background:${m.color}"></span>
+                  <span class="poi-mark">${glyphIcon('📍')}</span><span>${p.name}</span>
+                </div>
+                <span style="color:var(--text-muted);font-size:11px;">${p.enemyConfig ? 'A*' : ''} ${p.showVision ? 'LOS' : ''}</span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+  `;
 
   document.getElementById('btn-clear-all')!.onclick = () => {
     store.dispatchAICommand({ action: 'clear_all' });
@@ -2962,34 +2978,48 @@ function renderMetricsTab(container: HTMLElement): void {
 
   patchTarget(container, prepareSidebarMarkup).html = `
     <div class="panel-card">
-      <div class="card-title"><span>${t('metricsPresetTitle')}</span></div>
-      <select id="metrics-preset-select">
+      <div class="card-title" title="${t('metricsPresetHint')}"><span>${t('metricsPresetTitle')}</span></div>
+      <div class="card-body-plain">
+      <select id="metrics-preset-select" title="${t('metricsPresetHint')}">
         <option value="">-- Preset --</option>
         ${Object.entries(METRICS_PRESETS)
           .map(
             ([key, val]) =>
-              `<option value="${key}" ${m.presetName === val.presetName ? 'selected' : ''}>${val.presetName}</option>`
+              `<option value="${key}" ${m.presetName === val.presetName ? 'selected' : ''}>${cleanLabel(val.presetName)}</option>`
           )
           .join('')}
       </select>
-      <div style="font-size:10px;color:#38bdf8;line-height:1.4;">
-        ${t('metricsPresetHint')}
-      </div>
-    </div>
-
-    <div class="panel-card" style="border-color:rgba(56,189,248,0.45);">
-      <div class="card-title"><span style="color:#38bdf8;">${t('playerCamVisionTitle')}</span></div>
       <div class="form-row">
         <label>${t('camModeLbl')}</label>
         <select id="m-cam-mode">
-          <option value="fps" ${(m.cameraMode ?? 'tps') === 'fps' ? 'selected' : ''}>FPS (第一人称主视角)</option>
-          <option value="tps" ${(m.cameraMode ?? 'tps') === 'tps' ? 'selected' : ''}>TPS (第三人称越肩弹簧臂)</option>
-          <option value="topdown" ${(m.cameraMode ?? 'tps') === 'topdown' ? 'selected' : ''}>Top-Down (2D/3D俯视镜头)</option>
-          <option value="side_2d" ${(m.cameraMode ?? 'tps') === 'side_2d' ? 'selected' : ''}>2D Side-Scroller (2D横版卷轴跟拍)</option>
+          ${(
+            [
+              ['fps', 'FPS', '第一人称'],
+              ['tps', 'TPS', '第三人称'],
+              ['topdown', 'Top-Down', '俯视'],
+              ['side_2d', 'Side-Scroller', '横版'],
+            ] as [string, string, string][]
+          )
+            .map(
+              ([v, en, zh]) =>
+                `<option value="${v}" ${(m.cameraMode ?? 'tps') === v ? 'selected' : ''}>${getLang() === 'en' ? en : zh}</option>`
+            )
+            .join('')}
         </select>
       </div>
       ${sliderRow('camFovLbl', 'm-cam-fov', m.cameraFov ?? 68, 35, 120, 1)}
       ${sliderRow('camDistLbl', 'm-cam-dist', m.cameraDistance ?? 3.2, 0, 18, 0.2)}
+      ${sliderRow('mRun', 'm-run', m.runSpeed, 2, 22, 0.2)}
+      ${sliderRow('mJumpH', 'm-jmp-h', m.jumpHeight, 0.4, 8.0, 0.1)}
+      ${sliderRow('mJumpD', 'm-jmp-d', m.jumpDistance, 1.0, 16.0, 0.2)}
+      <div id="live-jump-feedback" class="live-feedback"></div>
+      </div>
+    </div>
+
+    <details class="dev-section">
+      <summary>${t('metricsAdvanced')}</summary>
+    <div class="panel-card">
+      <div class="card-title"><span>${t('playerCamVisionTitle')}</span></div>
       ${sliderRow('camOffsetYLbl', 'm-cam-offy', m.cameraOffsetY ?? m.eyeHeight, 0.5, 3.0, 0.05)}
       ${sliderRow('camShoulderLbl', 'm-cam-shld', m.cameraShoulderOffset ?? 0.45, -1.5, 1.5, 0.05)}
       ${sliderRow('camPitchLbl', 'm-cam-pitch', m.cameraPitch ?? -10, -75, 45, 1)}
@@ -3013,14 +3043,10 @@ function renderMetricsTab(container: HTMLElement): void {
     <div class="panel-card">
       <div class="card-title"><span>${t('movJumpTitle')}</span></div>
       ${sliderRow('mWalk', 'm-walk', m.walkSpeed, 1, 15, 0.2)}
-      ${sliderRow('mRun', 'm-run', m.runSpeed, 2, 22, 0.2)}
-      ${sliderRow('mJumpH', 'm-jmp-h', m.jumpHeight, 0.4, 8.0, 0.1)}
-      ${sliderRow('mJumpD', 'm-jmp-d', m.jumpDistance, 1.0, 16.0, 0.2)}
       ${sliderRow('mDoubleH', 'm-djmp-h', m.doubleJumpHeight, 0.8, 14.0, 0.2)}
       ${sliderRow('mDoubleD', 'm-djmp-d', m.doubleJumpDistance, 2.0, 24.0, 0.2)}
       ${sliderRow('mGravity', 'm-grav', m.gravity, 4.0, 35.0, 0.5)}
       ${sliderRow('mSlope', 'm-slope', m.maxSlopeAngle, 15, 75, 1)}
-      <div id="live-jump-feedback" style="margin-top:4px;padding:6px;background:var(--bg-1);border-radius:4px;font-size:10px;line-height:1.45;"></div>
     </div>
 
     <div class="panel-card">
@@ -3032,6 +3058,7 @@ function renderMetricsTab(container: HTMLElement): void {
       ${sliderRow('mLowCov', 'm-low-cov', m.lowCoverHeight, 0.5, 2.0, 0.05)}
       ${sliderRow('mFullCov', 'm-full-cov', m.fullCoverHeight, 1.2, 3.5, 0.05)}
     </div>
+    </details>
   `;
 
   const updateLiveJumpFeedback = () => {
@@ -3044,7 +3071,7 @@ function renderMetricsTab(container: HTMLElement): void {
       Math.sqrt(18.0 / Math.max(2.0, mp.gravity)) *
       Math.sqrt(Math.max(0.15, mp.jumpHeight / 1.6));
     const lines = [
-      `<div style="color:#f8fafc;font-weight:600;">⚡ 实时物理包络: 平地单跳极限跨距 = <span style="color:#22c55e;">${dynFlatSpan.toFixed(2)}m</span> (跃高 ${mp.jumpHeight}m)</div>`,
+      `<div style="color:var(--text-main);">${getLang() === 'en' ? 'Max flat jump span' : '平地单跳极限跨距'} <b style="color:#22c55e;">${dynFlatSpan.toFixed(2)}m</b></div>`,
     ];
     for (const j of store.doc.jumps) {
       const ev = evaluateJumpLink(j.from, j.to, mp, store.doc.blocks);
@@ -3057,7 +3084,7 @@ function renderMetricsTab(container: HTMLElement): void {
           ? '#38bdf8'
           : '#ef4444';
       lines.push(
-        `<div style="color:${c};">• ${j.name}: 目标 ${ev.horizontalDist}m / 当前可达 ${ev.effectiveMaxDistSingle}m → <b>${ev.statusLabel}</b></div>`
+        `<div style="color:${c};">• ${j.name}: 目标 ${ev.horizontalDist}m / 当前可达 ${ev.effectiveMaxDistSingle}m → <b>${cleanLabel(ev.statusLabel)}</b></div>`
       );
     }
     fb.innerHTML = lines.join('');
@@ -3188,6 +3215,7 @@ function renderAuditTab(container: HTMLElement): void {
   const annotatedPOIs = store.doc.pois.filter((p) => p.designTag || p.notes || p.mechanicsTip || p.linkedId);
 
   patchTarget(container, prepareSidebarMarkup).html = `
+    ${analysisToolCardsHTML()}
     <div class="panel-card">
       <div class="card-title"><span>${t('auditStatsTitle')}</span></div>
       <div class="stat-grid">
@@ -3208,8 +3236,8 @@ function renderAuditTab(container: HTMLElement): void {
           <div class="stat-val">${audit.estimatedRunTimeSec}s / ${audit.estimatedWalkTimeSec}s</div>
         </div>
       </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
-        Elevation Span: <b>${audit.elevationSpan[0]}m ~ +${audit.elevationSpan[1]}m</b> · 机关联动数: <b>${tLinks.length}</b>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+        ${getLang() === 'en' ? 'Elevation Span' : '高差范围'}: <b>${audit.elevationSpan[0]}m ~ +${audit.elevationSpan[1]}m</b> · 机关联动数: <b>${tLinks.length}</b>
       </div>
     </div>
 
@@ -3234,10 +3262,10 @@ function renderAuditTab(container: HTMLElement): void {
             return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#f43f5e"><title>${b.progressPct}%: ${b.beatLabel} (烈度 ${b.tension} / 掩体安全 ${b.safety})</title></circle>`;
           })
           .join('')}
-        <text x="${padL}" y="${svgH - 5}" fill="#f43f5e" font-size="8.5" font-weight="bold">━ 战斗威胁烈度 (Tension)</text>
-        <text x="${padL + 132}" y="${svgH - 5}" fill="#22c55e" font-size="8.5" font-weight="bold">┅ 掩体/补给安全度 (Safety)</text>
+        <text x="${padL}" y="${svgH - 5}" fill="#f43f5e" font-size="8.5" font-weight="bold">━ 战斗威胁烈度</text>
+        <text x="${padL + 132}" y="${svgH - 5}" fill="#22c55e" font-size="8.5" font-weight="bold">┅ 掩体/补给安全度</text>
       </svg>
-      <div style="font-size:10px;color:#cbd5e1;line-height:1.45;">
+      <div style="font-size:11px;color:#cbd5e1;line-height:1.45;">
         ${audit.pacingVerdict || ''}
       </div>
     </div>
@@ -3246,22 +3274,22 @@ function renderAuditTab(container: HTMLElement): void {
     <div class="panel-card" style="border-color:rgba(250,204,21,0.4);">
       <div class="card-title">
         <span>${t('notesSummaryTitle')} (${annotatedBlocks.length + annotatedPOIs.length})</span>
-        <button class="btn" id="btn-export-md-doc" style="padding:2px 7px;font-size:10px;color:#fde047;">${t('exportMdShortBtn')}</button>
+        <button class="btn" id="btn-export-md-doc" style="padding:2px 7px;font-size:11px;color:#fde047;">${t('exportMdShortBtn')}</button>
       </div>
       ${
         annotatedBlocks.length + annotatedPOIs.length === 0
-          ? `<div style="font-size:10px;color:var(--text-muted);">点击视口中的任意体块或 POI，即可在左下角浮动备注卡中一键打标签并记录设计思路。</div>`
+          ? `<div style="font-size:11px;color:var(--text-muted);">点击视口中的任意体块或 POI，即可在左下角浮动备注卡中一键打标签并记录设计思路。</div>`
           : `<div style="display:flex;flex-direction:column;gap:4px;max-height:210px;overflow-y:auto;">
               ${annotatedBlocks
                 .map(
                   (b) => `
                 <div class="issue-item info" data-focus-kind="block" data-focus-id="${b.id}" style="padding:5px 7px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-weight:700;color:#f8fafc;">🧱 ${b.name}</span>
-                    ${b.designTag ? `<span style="font-size:9px;background:rgba(250,204,21,0.2);color:#fde047;padding:1px 5px;border-radius:4px;">🏷️ ${b.designTag}</span>` : ''}
+                    <span style="font-weight:700;color:#f8fafc;">${b.name}</span>
+                    ${b.designTag ? `<span style="font-size:11px;background:rgba(250,204,21,0.2);color:#fde047;padding:1px 5px;border-radius:4px;">${cleanLabel(b.designTag)}</span>` : ''}
                   </div>
-                  ${b.notes ? `<div style="font-size:10px;color:#cbd5e1;">💡 ${b.notes}</div>` : ''}
-                  ${b.mechanicsTip ? `<div style="font-size:9.5px;color:#38bdf8;">⚙️ ${b.mechanicsTip}</div>` : ''}
+                  ${b.notes ? `<div style="font-size:11px;color:#cbd5e1;">${b.notes}</div>` : ''}
+                  ${b.mechanicsTip ? `<div style="font-size:11px;color:#38bdf8;">${b.mechanicsTip}</div>` : ''}
                 </div>
               `
                 )
@@ -3271,11 +3299,11 @@ function renderAuditTab(container: HTMLElement): void {
                   (p) => `
                 <div class="issue-item info" data-focus-kind="poi" data-focus-id="${p.id}" style="padding:5px 7px;border-left-color:#a855f7;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-weight:700;color:#f8fafc;">📍 ${p.name}</span>
-                    ${p.designTag ? `<span style="font-size:9px;background:rgba(168,85,247,0.25);color:#e9d5ff;padding:1px 5px;border-radius:4px;">🏷️ ${p.designTag}</span>` : ''}
+                    <span style="font-weight:700;color:#f8fafc;">${p.name}</span>
+                    ${p.designTag ? `<span style="font-size:11px;background:rgba(168,85,247,0.25);color:#e9d5ff;padding:1px 5px;border-radius:4px;">${cleanLabel(p.designTag)}</span>` : ''}
                   </div>
-                  ${p.notes ? `<div style="font-size:10px;color:#cbd5e1;">💡 ${p.notes}</div>` : ''}
-                  ${p.mechanicsTip ? `<div style="font-size:9.5px;color:#38bdf8;">⚙️ ${p.mechanicsTip}</div>` : ''}
+                  ${p.notes ? `<div style="font-size:11px;color:#cbd5e1;">${p.notes}</div>` : ''}
+                  ${p.mechanicsTip ? `<div style="font-size:11px;color:#38bdf8;">${p.mechanicsTip}</div>` : ''}
                 </div>
               `
                 )
@@ -3290,7 +3318,7 @@ function renderAuditTab(container: HTMLElement): void {
       </div>
       ${
         store.doc.jumps.length === 0
-          ? `<div style="color:var(--text-muted);font-size:11px;">Use the Jump Arc tool on the left to drag between any two platforms in 2D or 3D.</div>`
+          ? `<div style="color:var(--text-muted);font-size:12px;">Use the Jump Arc tool on the left to drag between any two platforms in 2D or 3D.</div>`
           : store.doc.jumps
               .map((j) => {
                 const ev = evaluateJumpLink(j.from, j.to, store.doc.metricsProfile, store.doc.blocks);
@@ -3300,7 +3328,7 @@ function renderAuditTab(container: HTMLElement): void {
                       <span>${j.name}</span>
                       <button class="chip-toggle" data-del-jump="${j.id}">${t('delBtn')}</button>
                     </div>
-                    <div style="font-size:10px;color:var(--text-muted);">${ev.statusLabel} — ${ev.reason}</div>
+                    <div style="font-size:11px;color:var(--text-muted);">${cleanLabel(ev.statusLabel)} — ${ev.reason}</div>
                   </div>
                 `;
               })
@@ -3314,13 +3342,13 @@ function renderAuditTab(container: HTMLElement): void {
       </div>
       ${
         audit.issues.length === 0
-          ? `<div style="color:#86efac;font-size:11px;">✓ All slopes, cover heights, and jump links pass current character metrics!</div>`
+          ? `<div style="color:#86efac;font-size:12px;">✓ All slopes, cover heights, and jump links pass current character metrics!</div>`
           : audit.issues
               .map(
                 (iss) => `
               <div class="issue-item ${iss.severity}" data-focus-id="${iss.relatedIds[0] || ''}">
-                <div style="font-weight:600;color:#f8fafc;">${iss.title}</div>
-                <div style="font-size:10px;color:var(--text-muted);">${iss.detail}</div>
+                <div style="font-weight:600;color:#f8fafc;">${cleanLabel(iss.title)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">${iss.detail}</div>
               </div>
             `
               )
@@ -3358,71 +3386,7 @@ function renderAuditTab(container: HTMLElement): void {
 
 function renderAITab(container: HTMLElement): void {
   const curLang = getLang();
-  const filteredRooms =
-    activeRoomCategoryFilter === 'all'
-      ? ROOM_TEMPLATES
-      : ROOM_TEMPLATES.filter((r) => r.categoryId === activeRoomCategoryFilter);
-
   patchTarget(container, prepareSidebarMarkup).html = `
-    <!-- Categorized Game Room Template Generator -->
-    <div class="panel-card" style="border-color:rgba(56,189,248,0.5);">
-      <div class="card-title">
-        <span style="color:#38bdf8;">${t('roomLibTitle')} (${ROOM_TEMPLATES.length})</span>
-      </div>
-      <div style="font-size:10px;color:var(--text-muted);line-height:1.35;">
-        ${t('roomLibHint')}
-      </div>
-
-      <div class="room-category-pills">
-        <button class="room-cat-pill ${activeRoomCategoryFilter === 'all' ? 'active' : ''}" data-rcat="all">
-          🌟 ${t('floorAll')} (${ROOM_TEMPLATES.length})
-        </button>
-        ${ROOM_CATEGORIES.map(
-          (cat) => `
-          <button class="room-cat-pill ${activeRoomCategoryFilter === cat.id ? 'active' : ''}" data-rcat="${cat.id}" title="${curLang === 'en' ? cat.nameEn : cat.descZh}">
-            ${cat.icon} ${(curLang === 'en' ? cat.nameEn : cat.nameZh).split(' ')[0]}
-          </button>
-        `
-        ).join('')}
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;padding-right:2px;">
-        ${filteredRooms
-          .map((tpl) => {
-            const dimLabel =
-              tpl.dimensionMode === '2d_side'
-                ? t('dim2DSide')
-                : tpl.dimensionMode === '2d_topdown'
-                ? t('dim2DTop')
-                : t('dim3D');
-            return `
-              <div class="room-template-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                  <span style="font-weight:700;font-size:11.5px;color:#f8fafc;">${tpl.icon} ${curLang === 'en' ? tpl.nameEn : tpl.nameZh}</span>
-                  <span style="font-size:9.5px;padding:1px 6px;border-radius:4px;background:rgba(56,189,248,0.18);color:#38bdf8;white-space:nowrap;">${dimLabel} · ${tpl.sizeLabel}</span>
-                </div>
-                <div style="font-size:10px;color:#cbd5e1;">${tpl.summaryZh}</div>
-                <details style="font-size:10px;color:#94a3b8;">
-                  <summary style="cursor:pointer;color:#38bdf8;user-select:none;">💡 ${curLang === 'en' ? 'Design Rationale' : '设计原理'}</summary>
-                  <div style="margin-top:4px;color:#cbd5e1;line-height:1.4;background:var(--bg-0);padding:5px 6px;border-radius:4px;border-left:2px solid var(--accent);">
-                    ${tpl.designTheoryZh}
-                  </div>
-                </details>
-                <div class="room-template-actions">
-                  <button class="btn btn-primary" data-room-append="${tpl.id}" style="justify-content:center;font-size:10px;">
-                    ${t('roomAppendBtn')}
-                  </button>
-                  <button class="btn" data-room-load="${tpl.id}" style="justify-content:center;font-size:10px;">
-                    ${t('roomLoadBtn')}
-                  </button>
-                </div>
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-    </div>
-
     <!-- Expanded Procedural Macros -->
     <div class="panel-card">
       <div class="card-title"><span>${t('aiMacrosTitle')}</span></div>
@@ -3436,49 +3400,26 @@ function renderAITab(container: HTMLElement): void {
       </div>
     </div>
 
+    <details class="dev-section">
+      <summary>${t('devSectionTitle')}</summary>
     <div class="panel-card">
       <div class="card-title">
-        <span>🤖 AI / JSON Action Console</span>
+        <span>AI / JSON Action Console</span>
         <button class="btn btn-primary" id="btn-run-ai-cmd">▶ Execute</button>
       </div>
       <textarea id="ai-cmd-textarea" rows="6" spellcheck="false">${aiConsoleInput}</textarea>
-      <div style="font-size:10px;color:#86efac;">Last: ${store.lastAILog}</div>
+      <div style="font-size:11px;color:#86efac;">Last: ${store.lastAILog}</div>
     </div>
 
     <div class="panel-card">
-      <div class="card-title"><span>🔌 Claude Code & Codex CLI / MCP</span></div>
+      <div class="card-title"><span>Claude Code & Codex CLI / MCP</span></div>
       <div class="code-snippet">npm run ai -- status
 npm run ai -- add-block --name "二层连桥" --type box --role walkable --pos 0,3,-4 --size 8,0.5,3 --floor 1
 npm run ai -- check-jump --from -8,3,-2 --to -4.5,3,-2
 claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
     </div>
+    </details>
   `;
-
-  container.querySelectorAll<HTMLButtonElement>('[data-rcat]').forEach((btn) => {
-    btn.onclick = () => {
-      activeRoomCategoryFilter = btn.dataset.rcat as RoomCategoryId | 'all';
-      renderSidebar();
-    };
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-room-append]').forEach((btn) => {
-    btn.onclick = () => {
-      const tplId = btn.dataset.roomAppend!;
-      store.pushUndoSnapshot();
-      const res = appendRoomTemplateToDoc(store.doc, tplId);
-      store.doc = res.doc;
-      store.lastAILog = res.message;
-      store.notify(true);
-    };
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-room-load]').forEach((btn) => {
-    btn.onclick = () => {
-      const tplId = btn.dataset.roomLoad!;
-      const doc = createSceneFromRoomTemplate(tplId);
-      store.setDocument(doc, true, true);
-    };
-  });
 
   const ta = document.getElementById('ai-cmd-textarea') as HTMLTextAreaElement;
   ta.oninput = () => {
@@ -3579,6 +3520,44 @@ claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
   };
 }
 
+// ---- 模板库弹窗 ----
+function renderTemplateLibrary(): void {
+  const panel = document.getElementById('tpl-panel')!;
+  panel.innerHTML = `
+    <div class="shortcut-header">
+      <span>${t('quickGenTitle')}</span>
+      <button class="btn" id="btn-close-tpl" type="button">${t('closeBtn')}</button>
+    </div>
+    <div class="tpl-body" id="tpl-body"></div>
+  `;
+  const body = document.getElementById('tpl-body')!;
+  renderAITab(body);
+  enhanceCollapsibleCards(body);
+  document.getElementById('btn-close-tpl')!.onclick = () => setTemplateLibraryOpen(false);
+  // 执行生成宏后关闭弹窗，让用户直接看到结果
+  body.querySelectorAll<HTMLButtonElement>('[id^="macro-"]').forEach((btn) => {
+    btn.addEventListener('click', () => setTemplateLibraryOpen(false));
+  });
+}
+
+function setTemplateLibraryOpen(open: boolean): void {
+  const backdrop = document.getElementById('tpl-backdrop')!;
+  if (open === backdrop.classList.contains('open')) return;
+  if (!open) {
+    animateOut(backdrop, [{ opacity: 1 }, { opacity: 0 }], 150, () => backdrop.classList.remove('open'));
+    return;
+  }
+  renderTemplateLibrary();
+  backdrop.classList.add('open');
+}
+
+document.getElementById('tpl-backdrop')!.onclick = (e) => {
+  if (e.target === e.currentTarget) setTemplateLibraryOpen(false);
+};
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('tpl-backdrop')!.classList.contains('open')) setTemplateLibraryOpen(false);
+});
+
 function closeThemeStudio(): void {
   if (!isThemeStudioOpen) return;
   const backdrop = document.getElementById('theme-studio-backdrop')!;
@@ -3620,7 +3599,7 @@ function renderThemeStudio(): void {
           const title = lang === 'en' ? p.nameEn : lang === 'ja' ? p.nameJa : p.nameZh;
           return `
             <div class="theme-preset-card ${th.id === p.id ? 'active' : ''}" data-preset-theme="${p.id}">
-              <div style="font-weight:600;font-size:11px;color:var(--text-main);">${title}</div>
+              <div style="font-weight:600;font-size:12px;color:var(--text-main);">${title}</div>
               <div class="theme-preview-bar">
                 <span style="background:${p.bg0}"></span>
                 <span style="background:${p.bg1}"></span>
@@ -3750,7 +3729,14 @@ function updateStatusBar(): void {
   }
 
   const statusLeft = document.getElementById('status-left')!;
-  statusLeft.textContent = `${store.lastAILog} | Blocks: ${store.doc.blocks.length} | Sightlines: ${(store.doc.sightlines || []).length} | Section A-A': (${store.doc.sectionPlane.start.join(',')}) → (${store.doc.sectionPlane.end.join(',')})`;
+  // 左侧：最近一条操作反馈（完整内容悬停可见）；右侧：场景计数
+  statusLeft.textContent = cleanLabel(store.lastAILog);
+  statusLeft.title = store.lastAILog;
+  const statusRight = document.getElementById('status-right')!;
+  const en = getLang() === 'en';
+  statusRight.textContent = en
+    ? `${store.doc.blocks.length} blocks · ${(store.doc.sightlines || []).length} sightlines`
+    : `体块 ${store.doc.blocks.length} · 视线 ${(store.doc.sightlines || []).length}`;
 }
 
 function renderAllUI(): void {

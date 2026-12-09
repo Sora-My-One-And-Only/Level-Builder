@@ -91,7 +91,7 @@ export const POI_I18N: Record<POICategory, Record<LangCode, string>> = {
 export function roleLabel(role: BlockRole, short = true): string {
   const entry = ROLE_I18N[role] || ROLE_I18N.walkable;
   const loc = entry[currentLang] || entry.zh;
-  return short ? loc.short : loc.full;
+  return short ? loc.short : cleanLabel(loc.full);
 }
 
 export function poiLabel(cat: POICategory): string {
@@ -111,15 +111,10 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     dockToggleTip: '折叠/展开左侧工具栏',
     sidebarExpandBtn: '◀ 属性',
     sidebarToggleTip: '折叠/展开右侧属性分析栏',
-    tplGroupFull: '⭐ 完整综合示范关卡',
     onlineMode: '🌐 在线版',
     newSceneBtn: '➕ 新建',
     newSceneEmpty: '标准网格 (24m基准地面)',
     newSceneZero: '纯空画布 (0体块)',
-    templatePlaceholder: '📂 关卡模板…',
-    tplCourtyard: '🏛️ 双层战术中庭 (TPS)',
-    tplRuins: '🧗 立体箱庭遗迹 (3D跳跃)',
-    tplStarter: '📐 标准起始网格 (24×24m)',
     wsBuild: '🧱 搭建',
     wsAnalyze: '📊 分析',
     wsBuildTip: '搭建模式 (1)：展开体块绘制与语义材质栏，聚焦属性面板',
@@ -201,9 +196,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     vpSecFlip: '⇄ 翻转',
 
     tabInspector: '属性',
-    tabMetrics: '角色/相机',
-    tabAudit: '审计',
-    tabAI: '🏗️ 模板/AI',
+    tabMetrics: '角色',
+    tabAudit: '分析',
     cardCollapseHint: '📋 点击卡片标题可折叠',
     expandAllBtn: '▾ 全部展开',
     collapseAllBtn: '▸ 全部折叠',
@@ -212,7 +206,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     cmdPlaceholder: '搜索操作、模板、工具…',
     cmdEmpty: '没有匹配的操作',
     grpNew: '新建场景',
-    grpSamples: '示范关卡',
     grpImportExport: '导入 / 导出',
     grpUI: '界面',
     grpLang: '语言 / Language',
@@ -220,8 +213,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     grpLayout: '视口布局',
     grpEdit: '编辑',
     grpTools: '工具',
-    grpRooms: '房间模板',
-    roomTplLibCmd: '🏗️ 房间模板库…',
+    roomTplLibCmd: "快速生成…",
+    quickGenTitle: "快速生成",
     themeCmd: '🎨 主题配色…',
     shortcutsCmd: '⌨ 快捷键一览',
     focusCmd: '⛶ 专注模式',
@@ -300,10 +293,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     exportMdShortBtn: '📄 导出文档(.md)',
     jumpListTitle: '⤴ 跳跃标尺列表',
     auditIssuesTitle: '🔍 自动规范审查',
-    roomLibTitle: '🏗️ 房间模板库',
-    roomLibHint: '按品类收录经典关卡拓扑（含设计备注、机关联动与相机预设）：',
-    roomAppendBtn: '➕ 拼接到当前关卡',
-    roomLoadBtn: '📂 设为新场景',
     aiMacrosTitle: '⚡ 快速程序化白盒宏',
     macroRoom: '🏠 生成围合房间',
     macroCover: '🛡️ 自动布置掩体群',
@@ -322,6 +311,32 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     ctxSpawnBlockHere: '▭ 在此处生成白盒体块',
     ctxSpawnPOIHere: '📍 在此处放置标记点 (POI)',
     ctxResetCamera: '🎥 重置当前视口镜头',
+    secCardTitle: "断面 A—A'",
+    secStart: "起点 A (X,Z)",
+    secEnd: "终点 A' (X,Z)",
+    secDepth: "切片厚度 (m)",
+    secAlignX: "沿 X 轴切",
+    secAlignZ: "沿 Z 轴切",
+    losClear: "✓ 视线畅通",
+    slopeLbl: "坡度",
+    slopeMax: "上限",
+    frameShort: "聚焦",
+    grpDimension: "关卡类型",
+    levelOverviewTitle: "关卡概览",
+    ovBlocks: "体块",
+    ovPois: "标记点",
+    ovFloors: "楼层",
+    noSelectionShort: "在视口或「大纲」中点击对象即可编辑属性。",
+    tabOutliner: "大纲",
+    devSectionTitle: "开发者 / AI 接口",
+    metricsAdvanced: "高级参数",
+    fncDone: "完成",
+    fncEdit: "编辑",
+    fncCollapse: "收起",
+    fncNotes: "备注",
+    fncAddNote: "添加备注",
+    fncEmpty: "尚未填写设计思路",
+    ovMoreAnalysis: "分析图层",
     statusShortcuts: '[Q]选择 [W/E/R]变换 [F]聚焦 [右键拖拽]旋转镜头 [右键+WASD]漫游 [右键点击]物件菜单',
   },
   en: {
@@ -335,15 +350,10 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     dockToggleTip: 'Collapse / Expand Left Toolbar',
     sidebarExpandBtn: '◀ Panel',
     sidebarToggleTip: 'Collapse / Expand Right Sidebar',
-    tplGroupFull: '⭐ Full Sample Levels',
     onlineMode: '🌐 Web Live',
     newSceneBtn: '➕ New',
     newSceneEmpty: 'Standard Grid (24m Base Floor)',
     newSceneZero: 'Empty Canvas (0 Blocks)',
-    templatePlaceholder: '📂 Templates…',
-    tplCourtyard: '🏛️ Tactical Courtyard (TPS)',
-    tplRuins: '🧗 Vertical Ruins (3D Platformer)',
-    tplStarter: '📐 Starter Grid (24×24m)',
     wsBuild: '🧱 Build',
     wsAnalyze: '📊 Analyze',
     wsBuildTip: 'Build Mode (1): Expand blockout & semantic role tools, focus Inspector tab',
@@ -425,9 +435,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     vpSecFlip: '⇄ Flip',
 
     tabInspector: 'Inspector',
-    tabMetrics: 'Metrics/Cam',
-    tabAudit: 'Audit',
-    tabAI: '🏗️ Rooms/AI',
+    tabMetrics: 'Character',
+    tabAudit: 'Analysis',
     cardCollapseHint: '📋 Click card header to collapse',
     expandAllBtn: '▾ Expand All',
     collapseAllBtn: '▸ Collapse All',
@@ -436,7 +445,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     cmdPlaceholder: 'Search actions, templates, tools…',
     cmdEmpty: 'No matching commands',
     grpNew: 'New Scene',
-    grpSamples: 'Sample Levels',
     grpImportExport: 'Import / Export',
     grpUI: 'Interface',
     grpLang: 'Language / 语言',
@@ -444,8 +452,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     grpLayout: 'Viewport Layout',
     grpEdit: 'Edit',
     grpTools: 'Tools',
-    grpRooms: 'Room Templates',
-    roomTplLibCmd: '🏗️ Room Template Library…',
+    roomTplLibCmd: "Quick Generate…",
+    quickGenTitle: "Quick Generate",
     themeCmd: '🎨 Theme Studio…',
     shortcutsCmd: '⌨ Keyboard Shortcuts',
     focusCmd: '⛶ Focus Mode',
@@ -524,10 +532,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     exportMdShortBtn: '📄 Export Doc (.md)',
     jumpListTitle: '⤴ Jump Links & Envelope',
     auditIssuesTitle: '🔍 Automated Level Audit',
-    roomLibTitle: '🏗️ Room Template Library',
-    roomLibHint: 'Curated level topologies by genre (with design notes, trigger links & camera presets):',
-    roomAppendBtn: '➕ Append to Scene',
-    roomLoadBtn: '📂 Replace Scene',
     aiMacrosTitle: '⚡ Procedural Greybox Macros',
     macroRoom: '🏠 Enclose Room',
     macroCover: '🛡️ Scatter Cover',
@@ -546,6 +550,32 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     ctxSpawnBlockHere: '▭ Spawn Block Here',
     ctxSpawnPOIHere: '📍 Place POI Here',
     ctxResetCamera: '🎥 Reset Viewport Camera',
+    secCardTitle: "Section A—A'",
+    secStart: "Start A (X,Z)",
+    secEnd: "End A' (X,Z)",
+    secDepth: "Slab Depth (m)",
+    secAlignX: "X-Axis Cut",
+    secAlignZ: "Z-Axis Cut",
+    losClear: "✓ Clear LOS",
+    slopeLbl: "Slope",
+    slopeMax: "Max",
+    frameShort: "Frame",
+    grpDimension: "Level Type",
+    levelOverviewTitle: "Level Overview",
+    ovBlocks: "Blocks",
+    ovPois: "Markers",
+    ovFloors: "Floors",
+    noSelectionShort: "Click an object in a viewport or the Outliner to edit it.",
+    tabOutliner: "Outliner",
+    devSectionTitle: "Developer / AI API",
+    metricsAdvanced: "Advanced",
+    fncDone: "Done",
+    fncEdit: "Edit",
+    fncCollapse: "Collapse",
+    fncNotes: "Notes",
+    fncAddNote: "Add note",
+    fncEmpty: "No design notes yet",
+    ovMoreAnalysis: "Analysis layers",
     statusShortcuts: '[Q]Select [W/E/R]Transform [F]Frame [RMB Drag]Orbit [RMB+WASD]Fly [Right-Click]Menu',
   },
   ja: {
@@ -559,15 +589,10 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     dockToggleTip: '左ツールバーを折りたたむ/展開',
     sidebarExpandBtn: '◀ パネル',
     sidebarToggleTip: '右パネルを折りたたむ/展開',
-    tplGroupFull: '⭐ 総合サンプルレベル',
     onlineMode: '🌐 Web版',
     newSceneBtn: '➕ 新規',
     newSceneEmpty: '標準グリッド (24m基本床)',
     newSceneZero: '空のキャンバス (0ブロック)',
-    templatePlaceholder: '📂 テンプレート…',
-    tplCourtyard: '🏛️ 二層戦術コートヤード (TPS)',
-    tplRuins: '🧗 立体箱庭遺跡 (3Dジャンプ)',
-    tplStarter: '📐 標準初期グリッド (24×24m)',
     wsBuild: '🧱 構築',
     wsAnalyze: '📊 分析',
     wsBuildTip: '構築モード (1)：ブロック作成とセマンティック属性を展開',
@@ -649,9 +674,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     vpSecFlip: '⇄ 反転',
 
     tabInspector: '属性',
-    tabMetrics: 'キャラ/カメラ',
-    tabAudit: '監査',
-    tabAI: '🏗️ 部屋/AI',
+    tabMetrics: 'キャラ',
+    tabAudit: '分析',
     cardCollapseHint: '📋 見出しクリックで折りたたみ',
     expandAllBtn: '▾ 全展開',
     collapseAllBtn: '▸ 全折畳',
@@ -660,7 +684,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     cmdPlaceholder: '操作・テンプレート・ツールを検索…',
     cmdEmpty: '一致する操作がありません',
     grpNew: '新規シーン',
-    grpSamples: 'サンプルレベル',
     grpImportExport: '読込 / 出力',
     grpUI: 'インターフェース',
     grpLang: '言語 / Language',
@@ -668,8 +691,8 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     grpLayout: 'ビューレイアウト',
     grpEdit: '編集',
     grpTools: 'ツール',
-    grpRooms: '部屋テンプレート',
-    roomTplLibCmd: '🏗️ 部屋テンプレート集…',
+    roomTplLibCmd: "クイック生成…",
+    quickGenTitle: "クイック生成",
     themeCmd: '🎨 テーマ配色設定…',
     shortcutsCmd: '⌨ ショートカット一覧',
     focusCmd: '⛶ 集中モード',
@@ -748,10 +771,6 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     exportMdShortBtn: '📄 仕様書出力(.md)',
     jumpListTitle: '⤴ ジャンプ軌道リスト',
     auditIssuesTitle: '🔍 自動デザイン監査',
-    roomLibTitle: '🏗️ 部屋テンプレート集',
-    roomLibHint: 'ジャンル別の定番レベル構造（設計メモ・ギミック連動・カメラ設定付き）：',
-    roomAppendBtn: '➕ 現在のシーンに連結',
-    roomLoadBtn: '📂 新規シーンとして読込',
     aiMacrosTitle: '⚡ プロシージャル構築マクロ',
     macroRoom: '🏠 囲い部屋を生成',
     macroCover: '🛡️ カバー群を自動配置',
@@ -770,10 +789,72 @@ export const I18N: Record<LangCode, Record<string, string>> = {
     ctxSpawnBlockHere: '▭ ここにブロックを生成',
     ctxSpawnPOIHere: '📍 ここにPOIを配置',
     ctxResetCamera: '🎥 カメラ位置をリセット',
+    secCardTitle: "断面 A—A'",
+    secStart: "始点 A (X,Z)",
+    secEnd: "終点 A' (X,Z)",
+    secDepth: "スラブ厚 (m)",
+    secAlignX: "X軸で切断",
+    secAlignZ: "Z軸で切断",
+    losClear: "✓ 視線クリア",
+    slopeLbl: "勾配",
+    slopeMax: "上限",
+    frameShort: "フォーカス",
+    grpDimension: "レベル種別",
+    levelOverviewTitle: "レベル概要",
+    ovBlocks: "ブロック",
+    ovPois: "マーカー",
+    ovFloors: "フロア",
+    noSelectionShort: "ビューポートまたはアウトライナーでオブジェクトをクリックして編集します。",
+    tabOutliner: "アウトライナー",
+    devSectionTitle: "開発者 / AI API",
+    metricsAdvanced: "詳細設定",
+    fncDone: "完了",
+    fncEdit: "編集",
+    fncCollapse: "閉じる",
+    fncNotes: "メモ",
+    fncAddNote: "メモを追加",
+    fncEmpty: "設計メモはまだありません",
+    ovMoreAnalysis: "分析レイヤー",
     statusShortcuts: '[Q]選択 [W/E/R]変形 [F]フォーカス [右ドラッグ]回転 [右+WASD]飛行 [右クリック]メニュー',
   },
 };
 
-export function t(key: string): string {
+/** Raw translation, including the leading icon glyph — only for icon-capable controls (rendered via iconLabel). */
+export function ti(key: string): string {
   return I18N[currentLang]?.[key] ?? I18N.zh[key] ?? key;
+}
+
+/** Translation with decorative glyphs and duplicated English glosses stripped — the default for all UI text. */
+export function t(key: string): string {
+  return cleanLabel(ti(key));
+}
+
+// Status glyphs that carry meaning (warning / pass / fail / close) are kept.
+const KEEP_GLYPHS = new Set(['⚠', '✓', '✔', '✗', '✕', '×']);
+const LEADING_GLYPHS = /^([^\p{L}\p{N}\s<\[(「『"'+\-]+)\s+/u;
+const INLINE_EMOJI = /\p{Extended_Pictographic}️?(‍\p{Extended_Pictographic}️?)*\s?/gu;
+const PAREN_GLOSS = /\s?[(（]([^()（）]*)[)）]/g;
+
+function isEnglishGloss(inner: string): boolean {
+  if (!/^[A-Za-z0-9][A-Za-z0-9 \-&'/.·]*$/.test(inner)) return false;
+  const letters = (inner.match(/[A-Za-z]/g) || []).length;
+  if (letters < 4) return false; // keep shortcuts / axes / acronyms: (Q) (X,Z) (TPS)
+  if (/^[A-Z]{1,4}$/.test(inner)) return false;
+  return true;
+}
+
+/**
+ * Removes decorative emoji and, for non-English UI, trailing English glosses like「半身掩体 (Low Cover)」.
+ * Meaningful status glyphs (⚠ ✓ ✕) are preserved.
+ */
+export function cleanLabel(text: string): string {
+  if (!text) return text;
+  let out = text;
+  const lead = out.match(LEADING_GLYPHS);
+  if (lead && ![...lead[1]].some((ch) => KEEP_GLYPHS.has(ch))) out = out.slice(lead[0].length);
+  out = out.replace(INLINE_EMOJI, (m) => ([...m].some((ch) => KEEP_GLYPHS.has(ch)) ? m : ''));
+  if (currentLang !== 'en') {
+    out = out.replace(PAREN_GLOSS, (m, inner: string) => (isEnglishGloss(inner.trim()) ? '' : m));
+  }
+  return out;
 }

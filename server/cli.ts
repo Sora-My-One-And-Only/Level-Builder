@@ -5,7 +5,7 @@ import {
   evaluateJumpLink,
   raycastLevel3D,
 } from '../src/core/geometry-analysis';
-import { createEmptyLevel, createStarterLevel, createTacticalCourtyardLevel, createVerticalRuinsLevel } from '../src/core/presets';
+import { createEmptyLevel, createStarterLevel } from '../src/core/presets';
 import { AICommandAction, BlockRole, BlockType, LevelDocument, POICategory, Vec2, Vec3 } from '../src/core/types';
 import { loadLevelFile, saveLevelViaBridgeOrFile } from './level-io';
 
@@ -242,15 +242,13 @@ async function main() {
   }
 
   if (sub === 'load-preset') {
-    const name = getFlag(args, '--template') || args[1] || 'courtyard';
-    const next =
-      name === 'ruins'
-        ? createVerticalRuinsLevel()
-        : name === 'starter'
-        ? createStarterLevel()
-        : name === 'empty'
-        ? createEmptyLevel()
-        : createTacticalCourtyardLevel();
+    const name = getFlag(args, '--template') || args[1] || 'empty';
+    if (name !== 'starter' && name !== 'empty') {
+      console.error(`Unknown preset "${name}". Available: starter | empty`);
+      process.exitCode = 1;
+      return;
+    }
+    const next = name === 'starter' ? createStarterLevel() : createEmptyLevel();
     await saveAndSync(next, `[CLI] Loaded preset ${name}`);
     console.log(JSON.stringify({ ok: true, loaded: next.metadata.name }, null, 2));
     return;
@@ -276,7 +274,7 @@ Usage:
   npm run ai -- check-jump --from -8,3,-2 --to -4.5,3,-2
   npm run ai -- analyze-los --from 2.5,4.6,-7.8 --to 0,1.6,8
   npm run ai -- exec-json --json '{"action":"scatter_cover","boundsMin":[-6,0,-6],"boundsMax":[6,0,6],"count":5}'
-  npm run ai -- load-preset --template courtyard|ruins|starter
+  npm run ai -- load-preset --template starter|empty
 `);
 }
 
