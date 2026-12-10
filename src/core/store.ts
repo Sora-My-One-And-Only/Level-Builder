@@ -1,5 +1,6 @@
 import { applyAICommand, auditLevel, computeCrossSection, evaluateJumpLink, raycastLevel3D } from './geometry-analysis';
 import { normalizeLevelDocument } from './document';
+import { L, t } from './i18n';
 import { createEmptyLevel } from './presets';
 import {
   ActiveTool,
@@ -99,7 +100,7 @@ export class LevelStore {
 
   /** Bridge connection status */
   public bridgeConnected = false;
-  public lastAILog = '就绪';
+  public lastAILog = t('stReady');
 
   private listeners = new Set<Listener>();
   private viewportOnlyListeners = new Set<Listener>();
@@ -121,6 +122,13 @@ export class LevelStore {
       // 存档损坏或 localStorage 不可用时退回默认关卡
     }
     this.doc = restored ?? normalizeLevelDocument(createEmptyLevel())!;
+    // 旧版内置关卡名是中英双语（如「空白场景 (Empty_Scene)」），换成当前语言的单语名称
+    const LEGACY_DEFAULT_NAMES: Record<string, 'lvlEmptyName' | 'lvlStarterName'> = {
+      '空白场景 (Empty_Scene)': 'lvlEmptyName',
+      '新建白盒关卡 (New_Blockout)': 'lvlStarterName',
+    };
+    const legacyKey = LEGACY_DEFAULT_NAMES[this.doc.metadata.name];
+    if (legacyKey) this.doc.metadata.name = t(legacyKey);
 
     if (typeof window !== 'undefined') {
       // 持久化是节流写入的，页面隐藏 / 关闭前补写一次，避免丢掉最后几百毫秒的修改
@@ -185,19 +193,19 @@ export class LevelStore {
       this.doc.metricsProfile.cameraMode = 'side_2d';
       this.doc.metricsProfile.cameraDistance = 14.0;
       this.doc.metricsProfile.cameraPitch = 0;
-      this.lastAILog = '已切换至 [2D 横版卷轴设计模式]：断面视口可全交互编辑 X/Y 平台，按 Tab 支持 A/D+Space 2D 横版跳跃试玩！';
+      this.lastAILog = t('stDimSide');
     } else if (mode === '2d_topdown') {
       this.doc.metricsProfile.cameraMode = 'topdown';
       this.doc.metricsProfile.cameraDistance = 13.5;
       this.doc.metricsProfile.cameraPitch = -58;
-      this.lastAILog = '已切换至 [2D 俯视角地牢设计模式]：俯视蓝图为主画布，按 Tab 支持 WASD 2D 俯视八向移动试玩！';
+      this.lastAILog = t('stDimTop');
     } else {
       if (this.doc.metricsProfile.cameraMode === 'side_2d') {
         this.doc.metricsProfile.cameraMode = 'tps';
         this.doc.metricsProfile.cameraDistance = 3.2;
         this.doc.metricsProfile.cameraPitch = -10;
       }
-      this.lastAILog = '已切换至 [3D 立体空间设计模式]：三视口全联动 + Unity 漫游体验';
+      this.lastAILog = t('stDim3D');
     }
     for (const fn of this.dimensionChangeListeners) {
       fn(mode);
@@ -252,7 +260,7 @@ export class LevelStore {
     if (!prev) return;
     this.future.push(structuredClone(this.doc));
     this.doc = prev;
-    this.lastAILog = `↶ 已撤销（还可撤销 ${this.history.length} 步）`;
+    this.lastAILog = `↶ ${L('已撤销', 'Undone', '元に戻しました')} (${this.history.length})`;
     this.notify(true);
   }
 
@@ -261,7 +269,7 @@ export class LevelStore {
     if (!next) return;
     this.history.push(structuredClone(this.doc));
     this.doc = next;
-    this.lastAILog = `↷ 已重做（还可重做 ${this.future.length} 步）`;
+    this.lastAILog = `↷ ${L('已重做', 'Redone', 'やり直しました')} (${this.future.length})`;
     this.notify(true);
   }
 
@@ -272,7 +280,7 @@ export class LevelStore {
     this.doc = normalizeLevelDocument(structuredClone(newDoc)) ?? this.doc;
     this.selection = null;
     this.activeRuler = null;
-    this.lastAILog = `已切换场景: ${this.doc.metadata.name}`;
+    this.lastAILog = `${L('已切换场景', 'Switched scene', 'シーンを切り替えました')}: ${this.doc.metadata.name}`;
     const dim = this.doc.metadata.dimensionMode || '3d';
     for (const fn of this.dimensionChangeListeners) {
       fn(dim);
@@ -365,7 +373,7 @@ export class LevelStore {
       Number(pt[2].toFixed(2)),
     ]);
     this.selection = { kind: 'poi', id: poi.id };
-    this.lastAILog = `已为 [${poi.name}] 添加巡逻点 #${poi.enemyConfig.waypoints.length}: (${pt.join(', ')})`;
+    this.lastAILog = `${L('已添加巡逻点', 'Added waypoint', '巡回ポイントを追加')} #${poi.enemyConfig.waypoints.length} → ${poi.name}`;
     this.notify(true);
   }
 
@@ -386,7 +394,7 @@ export class LevelStore {
     if (!blk) return;
     const clone = structuredClone(blk);
     delete (clone as Partial<LevelBlock>).id;
-    clone.name = `${blk.name}_副本`;
+    clone.name = `${blk.name}_${L('副本', 'copy', 'コピー')}`;
     clone.position = [blk.position[0] + 1.0, blk.position[1], blk.position[2] + 1.0];
     this.dispatchAICommand({ action: 'add_block', block: clone });
   }
@@ -414,7 +422,7 @@ export class LevelStore {
     if (typeof window === 'undefined') return;
     if (this.isOnlineStaticHost()) {
       this.bridgeConnected = false;
-      this.lastAILog = '🌐 在线网页版已就绪 (支持完整 3D/2D 编辑、实机漫游与引擎导出，数据自动保存在浏览器)';
+      this.lastAILog = t('stOnline');
       return;
     }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

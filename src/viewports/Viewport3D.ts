@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { L } from '../core/i18n';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import {
@@ -196,11 +197,11 @@ export class Viewport3D {
     const widget = document.createElement('div');
     widget.className = 'viewcube-widget';
     widget.innerHTML = `
-      <div class="viewcube-canvas-wrap" title="点击方块各个面快速切换镜头视角 (上/下/左/右/前/后) · 按住拖拽可环绕旋转">
+      <div class="viewcube-canvas-wrap" title="${L('点击各面切换视角 · 拖拽环绕', 'Click a face to change view · drag to orbit', '面をクリックで視点切替・ドラッグで回転')}">
         <canvas class="viewcube-canvas" width="208" height="208"></canvas>
       </div>
       <div class="viewcube-subbar">
-        <button class="viewcube-mini-btn" data-vc-act="iso" title="重置为 45° 透视等轴视角">透视</button>
+        <button class="viewcube-mini-btn" data-vc-act="iso" title="${L('重置为 45° 透视视角', 'Reset to 45° perspective', '45° パースに戻す')}">${L('透视', 'Persp', 'パース')}</button>
       </div>
     `;
     this.container.appendChild(widget);
@@ -302,7 +303,7 @@ export class Viewport3D {
     // Picture-in-Picture Player Camera Preview Overlay Badge
     this.pipBadgeEl = document.createElement('div');
     this.pipBadgeEl.className = 'pip-camera-overlay';
-    this.pipBadgeEl.title = '点击选中玩家出生点并调整摄像机/视野参数';
+    this.pipBadgeEl.title = L('点击选中玩家出生点', 'Click to select the player spawn', 'クリックでプレイヤースポーンを選択');
     this.pipBadgeEl.onclick = (e) => {
       e.stopPropagation();
       const sp = this.store.doc.pois.find((p) => p.category === 'spawn_player');
@@ -347,7 +348,7 @@ export class Viewport3D {
     }> = [
       {
         id: 'top',
-        label: '上 TOP',
+        label: L('上 TOP', 'TOP', '上 TOP'),
         normal: [0, 1, 0],
         color: '#22c55e',
         verts: [
@@ -359,7 +360,7 @@ export class Viewport3D {
       },
       {
         id: 'bottom',
-        label: '下 BTM',
+        label: L('下 BTM', 'BTM', '下 BTM'),
         normal: [0, -1, 0],
         color: '#15803d',
         verts: [
@@ -371,7 +372,7 @@ export class Viewport3D {
       },
       {
         id: 'right',
-        label: '右 +X',
+        label: L('右 +X', 'R +X', '右 +X'),
         normal: [1, 0, 0],
         color: '#ef4444',
         verts: [
@@ -383,7 +384,7 @@ export class Viewport3D {
       },
       {
         id: 'left',
-        label: '左 -X',
+        label: L('左 -X', 'L -X', '左 -X'),
         normal: [-1, 0, 0],
         color: '#b91c1c',
         verts: [
@@ -395,7 +396,7 @@ export class Viewport3D {
       },
       {
         id: 'front',
-        label: '前 +Z',
+        label: L('前 +Z', 'F +Z', '前 +Z'),
         normal: [0, 0, 1],
         color: '#38bdf8',
         verts: [
@@ -407,7 +408,7 @@ export class Viewport3D {
       },
       {
         id: 'back',
-        label: '后 -Z',
+        label: L('后 -Z', 'B -Z', '後 -Z'),
         normal: [0, 0, -1],
         color: '#0369a1',
         verts: [
@@ -1487,7 +1488,7 @@ export class Viewport3D {
             this.store.dispatchAICommand({
               action: 'add_jump',
               jump: {
-                name: `跳跃标尺_${this.store.doc.jumps.length + 1}`,
+                name: `${L('跳跃标尺', 'Jump', 'ジャンプ')}_${this.store.doc.jumps.length + 1}`,
                 from: st.startPt,
                 to: st.curPt,
                 fromId: st.fromId,
@@ -1505,7 +1506,7 @@ export class Viewport3D {
             this.store.dispatchAICommand({
               action: 'add_sightline',
               sightline: {
-                name: `视线尺_${(this.store.doc.sightlines?.length || 0) + 1}`,
+                name: `${L('视线尺', 'Sightline', '射線')}_${(this.store.doc.sightlines?.length || 0) + 1}`,
                 fromId: st.fromId,
                 toId: hitEnd?.objectId,
                 fromPos: st.startPt,
@@ -1777,19 +1778,19 @@ export class Viewport3D {
     if (!this.playtestHudEl || !this.store.isPlaytesting) return;
     const pose = this.store.playtestPose;
     const posStr = pose ? `${pose.position[0].toFixed(1)}, ${pose.position[1].toFixed(1)}, ${pose.position[2].toFixed(1)}` : '0, 0, 0';
-    const groundStr = this.playGrounded ? '🟢 着地' : '🚀 腾空';
-    const crouchStr = this.playCrouching ? ' · 🧎下蹲中' : '';
+    const groundStr = this.playGrounded ? L('着地', 'Grounded', '接地') : L('腾空', 'Airborne', '空中');
+    const crouchStr = this.playCrouching ? ' · ' + L('下蹲', 'Crouching', 'しゃがみ') : '';
 
     this.playtestHudEl.innerHTML = `
-      <span style="font-weight:700;color:#34d399;">🎮 实机试玩</span>
+      <span style="font-weight:700;color:#34d399;">${L('试玩', 'Playtest', '試遊')}</span>
       <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#cbd5e1;">(${posStr}) ${groundStr}${crouchStr}</span>
       <div style="display:inline-flex;gap:3px;background:rgba(15,23,42,0.9);padding:2px;border-radius:5px;border:1px solid #334155;">
-        <button class="chip-toggle ${this.playtestViewMode === 'tps' ? 'on' : ''}" data-pt-cam="tps" title="第三人称越肩跟随 (显示角色模型)">🧍 第三人称(V)</button>
-        <button class="chip-toggle ${this.playtestViewMode === 'iso' ? 'on' : ''}" data-pt-cam="iso" title="高空斜向俯瞰跟拍 (最易观察跳跃落点)">🦅 俯瞰跟拍</button>
-        <button class="chip-toggle ${this.playtestViewMode === 'fps' ? 'on' : ''}" data-pt-cam="fps" title="第一人称主视角">👁️ 第一人称</button>
+        <button class="chip-toggle ${this.playtestViewMode === 'tps' ? 'on' : ''}" data-pt-cam="tps" >${L('第三人称', 'Third person', '三人称')} (V)</button>
+        <button class="chip-toggle ${this.playtestViewMode === 'iso' ? 'on' : ''}" data-pt-cam="iso" >${L('俯瞰', 'Overhead', '俯瞰')}</button>
+        <button class="chip-toggle ${this.playtestViewMode === 'fps' ? 'on' : ''}" data-pt-cam="fps" >${L('第一人称', 'First person', '一人称')}</button>
       </div>
-      <span style="font-size:11px;color:#94a3b8;">WASD移动 · Space跳跃 · 左键拖拽转镜头</span>
-      <button class="chip-toggle" id="btn-hud-stop-play" style="border-color:#f87171;color:#fca5a5;">⏹ 退出(Esc)</button>
+      <span style="font-size:11px;color:#94a3b8;">${L('WASD 移动 · Space 跳跃 · 拖拽转镜头', 'WASD move · Space jump · drag to look', 'WASD 移動 · Space ジャンプ · ドラッグで視点')}</span>
+      <button class="chip-toggle" id="btn-hud-stop-play" style="border-color:#f87171;color:#fca5a5;">${L('退出', 'Exit', '終了')} (Esc)</button>
     `;
 
     this.playtestHudEl.querySelectorAll<HTMLButtonElement>('[data-pt-cam]').forEach((btn) => {
@@ -3035,8 +3036,8 @@ export class Viewport3D {
         this.pipBadgeEl.style.bottom = `${pad}px`;
         this.pipBadgeEl.innerHTML = `
           <div class="pip-header">
-            <span>玩家镜头 · ${rig.mode.toUpperCase()} · FOV ${rig.cameraFov}°</span>
-            ${rig.springArmClipped ? `<span style="color:#f87171;">⚠️防穿墙触发</span>` : ''}
+            <span>${L('玩家镜头', 'Player camera', 'プレイヤーカメラ')} · ${rig.mode.toUpperCase()} · FOV ${rig.cameraFov}°</span>
+            ${rig.springArmClipped ? `<span style="color:#f87171;">⚠ ${L('防穿墙', 'Anti-clip', '壁抜け防止')}</span>` : ''}
           </div>
         `;
       }

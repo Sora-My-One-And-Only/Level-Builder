@@ -2972,3 +2972,50 @@ input[type='range']:hover::-webkit-slider-thumb {
   color: var(--text-main);
   border-color: var(--accent);
 }
+
+/* 主题面板：4 套预设一排，小色块预览 + 名称 */
+.theme-studio-panel {
+  width: 380px;
+}
+
+.theme-preset-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.theme-preset-card {
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+}
+
+.theme-preset-card:hover {
+  transform: none;
+}
+
+.theme-swatch {
+  width: 100%;
+  height: 36px;
+  border: 1px solid;
+  border-radius: 4px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 5px;
+}
+
+.theme-swatch span {
+  height: 8px;
+  border-radius: 2px;
+  flex: 1;
+}
+
+.theme-swatch span:last-child {
+  flex: 0 0 14px;
+}
+
+.theme-preset-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}

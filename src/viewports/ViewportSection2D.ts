@@ -1,3 +1,5 @@
+import { L } from '../core/i18n';
+import { tx, txShort } from '../core/analysis-text';
 import {
   computeCrossSection,
   computePlayerCameraRig,
@@ -661,7 +663,7 @@ export class ViewportSection2D {
           this.store.dispatchAICommand({
             action: 'add_jump',
             jump: {
-              name: `跳跃标尺_${this.store.doc.jumps.length + 1}`,
+              name: `${L('跳跃标尺', 'Jump', 'ジャンプ')}_${this.store.doc.jumps.length + 1}`,
               from: uvToWorld3D(d.startUV[0], d.startUV[1]),
               to: uvToWorld3D(d.curUV[0], d.curUV[1]),
             },
@@ -677,7 +679,7 @@ export class ViewportSection2D {
           this.store.dispatchAICommand({
             action: 'add_sightline',
             sightline: {
-              name: `视线尺_${(this.store.doc.sightlines?.length || 0) + 1}`,
+              name: `${L('视线尺', 'Sightline', '射線')}_${(this.store.doc.sightlines?.length || 0) + 1}`,
               fromPos: uvToWorld3D(d.startUV[0], d.startUV[1]),
               toPos: uvToWorld3D(d.curUV[0], d.curUV[1]),
               fromHeightOffset: 0,
@@ -927,14 +929,14 @@ export class ViewportSection2D {
         ctx.fillStyle = '#fca5a5';
         ctx.font = 'bold 9.5px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`⚠ ${item.warning}`, cx, minSy - 18);
+        ctx.fillText(`⚠ ${tx(item.warning)}`, cx, minSy - 18);
       }
 
       if (item.block.role === 'one_way_platform' && (isSel || spanPx > 60)) {
         ctx.fillStyle = '#5eead4';
         ctx.font = 'bold 8.5px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('▲ 单向跳台', cx, minSy + 11);
+        ctx.fillText('▲ ' + L('单向跳台', 'One-way', '一方通行足場'), cx, minSy + 11);
       }
     }
 
@@ -1173,7 +1175,7 @@ export class ViewportSection2D {
       ctx.fillStyle = '#f5d0fe';
       ctx.font = '600 9px Inter, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(showDetail ? `🔑 ${lnk.fromName} ➔ ${lnk.toName}` : '🔑 联动', (sx0 + sx1) / 2, (sy0 + sy1) / 2 - 4);
+      ctx.fillText(showDetail ? `🔑 ${lnk.fromName} ➔ ${lnk.toName}` : '🔑 ' + L('联动', 'Link', '連動'), (sx0 + sx1) / 2, (sy0 + sy1) / 2 - 4);
       ctx.restore();
     }
   }
@@ -1298,7 +1300,7 @@ export class ViewportSection2D {
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 10px Inter, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`🧍 试玩角色 (${pose.position[1].toFixed(1)}m)`, sx, headSy - 6);
+      ctx.fillText(`🧍 ${L('试玩角色', 'Player', 'プレイヤー')} (${pose.position[1].toFixed(1)}m)`, sx, headSy - 6);
       ctx.restore();
     }
   }
@@ -1375,7 +1377,7 @@ export class ViewportSection2D {
 
     ctx.fillStyle = '#38bdf8';
     ctx.font = '9px JetBrains Mono, monospace';
-    ctx.fillText(`${m.playerHeight}m · 跃${m.jumpHeight}m×${dynSpan.toFixed(1)}m`, sx + radPx + 6, headSy + 8);
+    ctx.fillText(`${m.playerHeight}m · ${L('跃', 'Jump ', '跳')}${m.jumpHeight}m×${dynSpan.toFixed(1)}m`, sx + radPx + 6, headSy + 8);
     ctx.restore();
   }
 
@@ -1392,7 +1394,7 @@ export class ViewportSection2D {
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '10px JetBrains Mono, monospace';
     ctx.fillText(
-      `A-A' ${sectionLen.toFixed(1)}m · 剖切 ${sliceCount} · Y=${this.mouseUV[1].toFixed(1)}m`,
+      `A-A' ${sectionLen.toFixed(1)}m · ${L('剖切', 'Cut', '断面')} ${sliceCount} · Y=${this.mouseUV[1].toFixed(1)}m`,
       16,
       ch - 15
     );

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { LevelDocument, MetricsProfile } from './types';
 
 export const METRICS_PRESETS: Record<string, MetricsProfile> = {
@@ -199,13 +200,13 @@ export function createStarterLevel(): LevelDocument {
   return {
     version: '1.0.0',
     metadata: {
-      name: '新建白盒关卡 (New_Blockout)',
+      name: t('lvlStarterName'),
       author: 'LevelDesigner',
       genre: 'Custom 3D Level',
       gridSize: 0.5,
       snapRotation: 15,
       targetCompletionTimeSec: 30,
-      description: '空白标准度量衡画布，可在 2D 俯视图或 3D 视口直接拖拽拉框建模。',
+      description: t('lvlStarterDesc'),
       updatedAt: new Date().toISOString(),
     },
     metricsProfile: { ...METRICS_PRESETS.tactical_tps },
@@ -219,7 +220,7 @@ export function createStarterLevel(): LevelDocument {
     blocks: [
       {
         id: 'base_ground',
-        name: '基础地面 (24m x 24m)',
+        name: t('lvlBaseFloor'),
         type: 'box',
         role: 'walkable',
         position: [0, -0.25, 0],
@@ -232,7 +233,7 @@ export function createStarterLevel(): LevelDocument {
     pois: [
       {
         id: 'starter_spawn',
-        name: '玩家出生点',
+        name: t('lvlSpawn'),
         category: 'spawn_player',
         position: [0, 0, 8],
         yaw: 0,
@@ -250,13 +251,13 @@ export function createEmptyLevel(): LevelDocument {
   return {
     version: '1.0.0',
     metadata: {
-      name: '空白场景 (Empty_Scene)',
+      name: t('lvlEmptyName'),
       author: 'LevelDesigner',
       genre: 'Custom 3D Level',
       gridSize: 0.5,
       snapRotation: 15,
       targetCompletionTimeSec: 30,
-      description: '纯空白场景，可在 3D 或 2D 视口从零开始创建白盒。',
+      description: t('lvlEmptyDesc'),
       updatedAt: new Date().toISOString(),
     },
     metricsProfile: { ...METRICS_PRESETS.tactical_tps },

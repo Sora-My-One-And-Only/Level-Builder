@@ -13,7 +13,8 @@ import {
   resolveTriggerLinks,
   ROLE_META,
 } from './core/geometry-analysis';
-import { cleanLabel, getLang, LangCode, poiLabel, roleLabel, setLang, t, ti } from './core/i18n';
+import { tx, txShort, presetTagLabel, presetTagNote } from './core/analysis-text';
+import { cleanLabel, getLang, L, LangCode, poiLabel, roleLabel, setLang, t, ti } from './core/i18n';
 import { createEmptyLevel, createStarterLevel, METRICS_PRESETS } from './core/presets';
 import { LevelStore } from './core/store';
 import { glyphIcon } from './ui/icons';
@@ -159,7 +160,7 @@ let aiConsoleInput = JSON.stringify(
   {
     action: 'add_block',
     block: {
-      name: 'AI_狙击掩体高台',
+      name: L('AI_狙击掩体高台', 'AI_Sniper_Platform', 'AI_狙撃台'),
       type: 'box',
       role: 'walkable',
       position: [6, 1.5, -2],
@@ -181,7 +182,7 @@ app.innerHTML = `
     <div class="workspace-body" id="workspace-body">
       <!-- Left Pro Level Design Toolbar -->
       <aside class="left-dock" id="left-dock"></aside>
-      <div class="dock-resizer-v" id="resizer-left-dock" title="拖拽调整左侧工具栏宽度 · 双击恢复默认"></div>
+      <div class="dock-resizer-v" id="resizer-left-dock" title="${L('拖拽调整宽度 · 双击恢复默认', 'Drag to resize · double-click to reset', 'ドラッグで幅を調整・ダブルクリックで既定に戻す')}"></div>
 
       <!-- Center Viewports -->
       <main class="viewport-stage">
@@ -201,7 +202,7 @@ app.innerHTML = `
           </div>
 
           <!-- Resizer between 3D and 2D column -->
-          <div class="vp-resizer-v" id="resizer-vp-x" title="拖拽调整 3D / 2D 视口比例 · 双击恢复默认"></div>
+          <div class="vp-resizer-v" id="resizer-vp-x" title="${L('拖拽调整视口比例 · 双击恢复默认', 'Drag to resize viewports · double-click to reset', 'ドラッグでビュー比率を調整・ダブルクリックで既定に戻す')}"></div>
 
           <!-- 2D Top-Down Blueprint Viewport -->
           <div class="viewport-pane vp-top">
@@ -213,7 +214,7 @@ app.innerHTML = `
           </div>
 
           <!-- Resizer between Top-Down 2D and Cross-Section 2D -->
-          <div class="vp-resizer-h" id="resizer-vp-y" title="拖拽调整 俯视 / 断面 视口比例 · 双击恢复默认"></div>
+          <div class="vp-resizer-h" id="resizer-vp-y" title="${L('拖拽调整视口比例 · 双击恢复默认', 'Drag to resize viewports · double-click to reset', 'ドラッグでビュー比率を調整・ダブルクリックで既定に戻す')}"></div>
 
           <!-- 2D Cross-Section Viewport -->
           <div class="viewport-pane vp-sec">
@@ -235,15 +236,15 @@ app.innerHTML = `
         <div class="focus-strip" id="focus-strip"></div>
       </main>
 
-      <div class="dock-resizer-v" id="resizer-right-sidebar" title="拖拽调整右侧属性栏宽度 · 双击恢复默认"></div>
+      <div class="dock-resizer-v" id="resizer-right-sidebar" title="${L('拖拽调整宽度 · 双击恢复默认', 'Drag to resize · double-click to reset', 'ドラッグで幅を調整・ダブルクリックで既定に戻す')}"></div>
       <!-- Right Inspector & Analytics Sidebar -->
       <aside class="right-sidebar" id="right-sidebar">
         <div class="sidebar-tabs" id="sidebar-tabs"></div>
         <div class="sidebar-toolbar" id="sidebar-toolbar">
 
           <div style="display:flex;gap:4px;">
-            <button class="chip-toggle" id="btn-expand-all-cards" style="padding:1px 5px;font-size:11px;">▾ 全部展开</button>
-            <button class="chip-toggle" id="btn-collapse-all-cards" style="padding:1px 5px;font-size:11px;">▸ 全部折叠</button>
+            <button class="chip-toggle" id="btn-expand-all-cards" style="padding:1px 5px;font-size:11px;">▾ ${L('全部展开', 'Expand all', 'すべて展開')}</button>
+            <button class="chip-toggle" id="btn-collapse-all-cards" style="padding:1px 5px;font-size:11px;">▸ ${L('全部折叠', 'Collapse all', 'すべて折りたたむ')}</button>
           </div>
         </div>
         <div class="sidebar-content" id="sidebar-content"></div>
@@ -254,7 +255,7 @@ app.innerHTML = `
     <footer class="statusbar">
       <div id="status-left">Ready</div>
       <div id="status-right"></div>
-      <button class="statusbar-btn" id="btn-shortcuts" type="button" title="快捷键一览 (?)">快捷键</button>
+      <button class="statusbar-btn" id="btn-shortcuts" type="button" title="${L('快捷键一览', 'Keyboard shortcuts', 'ショートカット一覧')} (?)">${L('快捷键', 'Shortcuts', 'ショートカット')}</button>
     </footer>
     <input id="file-import-input" type="file" accept=".json" style="display:none" />
 
@@ -271,8 +272,8 @@ app.innerHTML = `
 
     <!-- 命令面板 (Ctrl+K)：按名称搜索任何操作 -->
     <div class="cmd-backdrop" id="cmd-backdrop">
-      <div class="cmd-palette" role="dialog" aria-label="命令面板">
-        <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="搜索操作、模板、工具…" />
+      <div class="cmd-palette" role="dialog" aria-label="${L('命令面板', 'Command palette', 'コマンドパレット')}">
+        <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="${L('搜索操作、工具…', 'Search actions, tools…', '操作やツールを検索…')}" />
         <div class="cmd-list" id="cmd-list"></div>
       </div>
     </div>
@@ -284,7 +285,7 @@ app.innerHTML = `
 
     <!-- Keyboard Shortcut Cheat Sheet (press ?) -->
     <div class="shortcut-backdrop" id="shortcut-backdrop">
-      <div class="shortcut-panel" id="shortcut-panel" role="dialog" aria-label="快捷键一览"></div>
+      <div class="shortcut-panel" id="shortcut-panel" role="dialog" aria-label="${L('快捷键一览', 'Keyboard shortcuts', 'ショートカット一覧')}"></div>
     </div>
   </div>
 `;
@@ -325,7 +326,7 @@ function setFocusMode(on: boolean): void {
   document.getElementById('workbench')!.classList.toggle('focus-mode', on);
   renderFocusStrip();
   runEveryFrameFor(200, resizeAllViewports);
-  if (on) showToast('已进入专注模式 · 按 \\ 退出', { duration: 2200 });
+  if (on) showToast(L('已进入专注模式 · 按 \\ 退出', 'Focus mode on · press \\ to exit', '集中モード · \\ で終了'), { duration: 2200 });
 }
 
 function renderFocusStrip(): void {
@@ -338,10 +339,10 @@ function renderFocusStrip(): void {
   const tf = store.transformMode;
   const selOn = (mode: string) => (tool === 'select' && tf === mode ? 'active' : '');
   patchTarget(strip).html = `
-    <button class="focus-btn ${selOn('translate')}" data-focus-act="translate" title="平移 (W)">✥</button>
-    <button class="focus-btn ${selOn('rotate')}" data-focus-act="rotate" title="旋转 (E)">⟳</button>
-    <button class="focus-btn ${selOn('scale')}" data-focus-act="scale" title="缩放 (R)">⤢</button>
-    <button class="focus-btn ${tool === 'draw_box' ? 'active' : ''}" data-focus-act="draw_box" title="绘制体块 (B)">▣</button>
+    <button class="focus-btn ${selOn('translate')}" data-focus-act="translate" title="${t('toolTranslate')}">✥</button>
+    <button class="focus-btn ${selOn('rotate')}" data-focus-act="rotate" title="${t('toolRotate')}">⟳</button>
+    <button class="focus-btn ${selOn('scale')}" data-focus-act="scale" title="${t('toolScale')}">⤢</button>
+    <button class="focus-btn ${tool === 'draw_box' ? 'active' : ''}" data-focus-act="draw_box" title="${t('toolBox')}">▣</button>
     <span class="focus-sep"></span>
     <button class="focus-btn" data-focus-act="undo" title="${t('undo')} (Ctrl+Z)">↶</button>
     <button class="focus-btn" data-focus-act="redo" title="${t('redo')} (Ctrl+Y)">↷</button>
@@ -467,7 +468,7 @@ function buildNumberInputStructure(root: HTMLElement): void {
 
     const handle = document.createElement('span');
     handle.className = 'num-scrub-handle';
-    handle.title = '按住左右拖拽可连续调节数值 (按住 Shift 微调 / Alt 快调)';
+    handle.title = L('左右拖拽调节数值（Shift 微调 / Alt 快调）', 'Drag left/right to adjust (Shift: fine, Alt: fast)', '左右ドラッグで値を調整（Shift: 微調整 / Alt: 高速）');
     handle.textContent = '↔';
     const vecGroup = inp.closest('.vec3-inputs');
     if (vecGroup) {
@@ -484,15 +485,15 @@ function buildNumberInputStructure(root: HTMLElement): void {
     const stepBox = document.createElement('div');
     stepBox.className = 'num-step-btns';
     stepBox.innerHTML =
-      '<button type="button" class="num-step-btn" data-dir="1" tabindex="-1" title="增加">▴</button>' +
-      '<button type="button" class="num-step-btn" data-dir="-1" tabindex="-1" title="减少">▾</button>';
+      '<button type="button" class="num-step-btn" data-dir="1" tabindex="-1" title="' + L('增加', 'Increase', '増やす') + '">▴</button>' +
+      '<button type="button" class="num-step-btn" data-dir="-1" tabindex="-1" title="' + L('减少', 'Decrease', '減らす') + '">▾</button>';
     wrap.appendChild(stepBox);
 
     // The row's <label> doubles as a scrub handle
     const lbl = inp.closest('.form-row')?.querySelector('label');
     if (lbl && !lbl.classList.contains('scrub-label')) {
       lbl.classList.add('scrub-label');
-      lbl.title = '按住左右拖拽可调节数值';
+      lbl.title = L('左右拖拽调节数值', 'Drag left/right to adjust', '左右ドラッグで値を調整');
     }
   }
 }
@@ -799,7 +800,7 @@ function getCommands(): AppCommand[] {
   const curDim = store.getDimensionMode();
   const lang = (code: LangCode) => () => {
     setLang(code);
-    renderAllUI();
+    window.location.reload();
   };
   const curLang = getLang();
   const cmds: AppCommand[] = [
@@ -1280,10 +1281,6 @@ function renderTopBarNow(): void {
         ${isLeftDockCollapsed ? t('dockExpandBtn') : '◀'}
       </button>
       <button id="btn-app-menu" class="btn" title="${t('menuTip')}">${iconLabel(ti('menuBtn'))}</button>
-      <div class="brand-logo">
-        <span class="brand-badge">LB</span>
-        <span>Level Builder</span>
-      </div>
       <input id="level-name-input" class="level-title-input" type="text" value="${store.doc.metadata.name}" title="${t('lblName')}" />
       <span class="dim-badge" title="${t('grpDimension')}">${dimShortLabel(dim)}</span>
     </div>
@@ -1590,7 +1587,7 @@ function renderLeftDockNow(): void {
           }
         </div>
         <div class="swatch-row">
-          <input type="color" id="dock-custom-color" class="color-picker-input" value="${cd.customColor || ROLE_META[cd.role].color}" title="点击自由取色" />
+          <input type="color" id="dock-custom-color" class="color-picker-input" value="${cd.customColor || ROLE_META[cd.role].color}" title="${L('自定义颜色', 'Custom color', 'カスタムカラー')}" />
           ${QUICK_COLOR_SWATCHES.map(
             (hex) =>
               `<span class="swatch-dot ${cd.customColor === hex ? 'active' : ''}" data-dock-swatch="${hex}" style="background:${hex}" title="${hex}"></span>`
@@ -1980,8 +1977,8 @@ function renderFloatingNoteCard(): void {
   card.dataset.stateKey = cardStateKey;
 
   const allTargets = [
-    ...store.doc.blocks.map((b) => ({ id: b.id, label: `[白盒] ${b.name}` })),
-    ...store.doc.pois.map((p) => ({ id: p.id, label: `[POI] ${p.name}` })),
+    ...store.doc.blocks.map((b) => ({ id: b.id, label: b.name })),
+    ...store.doc.pois.map((p) => ({ id: p.id, label: p.name })),
   ];
 
   const obj = blk || poi!;
@@ -2001,7 +1998,7 @@ function renderFloatingNoteCard(): void {
         <span class="fnc-name">${obj.name}</span>
         ${
           obj.designTag
-            ? `<span style="font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.2);border:1px solid var(--accent);color:#e0f2fe;">${cleanLabel(obj.designTag)}</span>`
+            ? `<span style="font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.2);border:1px solid var(--accent);color:#e0f2fe;">${presetTagLabel(obj.designTag)}</span>`
             : ''
         }
       </div>
@@ -2014,7 +2011,7 @@ function renderFloatingNoteCard(): void {
                <button class="chip-toggle" id="fnc-open-btn" title="${t('fncCollapse')}">▾</button>`
             : `<button class="chip-toggle ${obj.notes ? '' : 'muted'}" id="fnc-open-btn">${obj.notes ? t('fncNotes') : t('fncAddNote')}</button>`
         }
-        <button class="chip-toggle" id="fnc-close-btn" title="取消选中">✕</button>
+        <button class="chip-toggle" id="fnc-close-btn" title="${L('取消选中', 'Deselect', '選択解除')}">✕</button>
       </div>
     </div>
 
@@ -2026,47 +2023,47 @@ function renderFloatingNoteCard(): void {
       <div class="fnc-summary-line">
         ${
           obj.notes
-            ? `<div><b>设计思路：</b>${obj.notes}</div>`
+            ? `<div><b>${L('设计思路', 'Design intent', '設計意図')}：</b>${obj.notes}</div>`
             : `<div style="color:var(--text-muted);">${t('fncEmpty')}</div>`
         }
         ${
           obj.mechanicsTip || linkedTarget
             ? `<div style="margin-top:2px;font-size:11px;color:#93c5fd;display:flex;gap:10px;flex-wrap:wrap;">
-                ${obj.mechanicsTip ? `<span><b>机制：</b>${obj.mechanicsTip}</span>` : ''}
-                ${linkedTarget ? `<span style="color:#d8b4fe;"><b>联动：</b>➔ ${linkedTarget.label}</span>` : ''}
+                ${obj.mechanicsTip ? `<span><b>${L('机制', 'Mechanic', 'ギミック')}：</b>${obj.mechanicsTip}</span>` : ''}
+                ${linkedTarget ? `<span style="color:#d8b4fe;"><b>${L('联动', 'Linked', '連動')}：</b>➔ ${linkedTarget.label}</span>` : ''}
               </div>`
             : ''
         }
       </div>
     `
         : `
-      <div style="font-size:11px;color:#38bdf8;font-weight:600;margin-top:2px;">一键标记设计定位:</div>
+      <div style="font-size:11px;color:#38bdf8;font-weight:600;margin-top:2px;">${L('设计定位', 'Design role', '設計上の役割')}</div>
       <div class="design-tag-chips">
         ${DESIGN_TAG_PRESETS.map(
           (p) => `
-          <button class="design-tag-chip ${obj.designTag === p.tag ? 'active' : ''}" data-fnc-tag="${p.tag}" data-fnc-note="${p.defaultNote}">
-            ${p.icon} ${p.tag}
+          <button class="design-tag-chip ${obj.designTag === presetTagLabel(p.tag) ? 'active' : ''}" data-fnc-tag="${presetTagLabel(p.tag)}" data-fnc-note="${presetTagNote(p.tag, p.defaultNote)}">
+            ${presetTagLabel(p.tag)}
           </button>
         `
         ).join('')}
       </div>
 
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>定位标签</label>
-        <input type="text" id="fnc-tag-in" placeholder="例如: 视觉引导地标 / 交叉火力掩体..." value="${obj.designTag || ''}" />
+        <label>${L('定位标签', 'Tag', 'タグ')}</label>
+        <input type="text" id="fnc-tag-in" placeholder="${L('例如：视觉引导地标', 'e.g. Landmark', '例：ランドマーク')}" value="${obj.designTag || ''}" />
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;align-items:flex-start;">
-        <label style="padding-top:4px;">设计思路</label>
-        <textarea id="fnc-note-in" rows="2" placeholder="这是什么？为什么放在这里？承担什么视线/动线/节奏作用？" style="min-height:42px;">${obj.notes || ''}</textarea>
+        <label style="padding-top:4px;">${L('设计思路', 'Intent', '設計意図')}</label>
+        <textarea id="fnc-note-in" rows="2" placeholder="${L('这是什么？为什么放在这里？', 'What is this and why is it here?', 'これは何か、なぜここにあるのか')}" style="min-height:42px;">${obj.notes || ''}</textarea>
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>玩法提示</label>
-        <input type="text" id="fnc-tip-in" placeholder="例如: 可翻越 / 炸药桶 / 单向跳台..." value="${obj.mechanicsTip || ''}" />
+        <label>${L('玩法提示', 'Mechanic', 'ギミック')}</label>
+        <input type="text" id="fnc-tip-in" placeholder="${L('例如：可翻越', 'e.g. Vaultable', '例：乗り越え可能')}" value="${obj.mechanicsTip || ''}" />
       </div>
       <div class="form-row" style="grid-template-columns: 68px 1fr;">
-        <label>机关联动</label>
+        <label>${L('机关联动', 'Link', '連動')}</label>
         <select id="fnc-link-in">
-          <option value="">-- 无关联机关/锁门 --</option>
+          <option value="">${L('无', 'None', 'なし')}</option>
           ${allTargets
             .filter((tItem) => tItem.id !== obj.id)
             .map((tItem) => `<option value="${tItem.id}" ${obj.linkedId === tItem.id ? 'selected' : ''}>➔ ${tItem.label}</option>`)
@@ -2409,10 +2406,10 @@ function renderInspectorTab(container: HTMLElement): void {
           <div class="form-row">
             <label>${t('camModeLbl')}</label>
             <select id="ins-pcam-mode">
-              <option value="fps" ${(mp.cameraMode ?? 'tps') === 'fps' ? 'selected' : ''}>FPS (第一人称主视角)</option>
-              <option value="tps" ${(mp.cameraMode ?? 'tps') === 'tps' ? 'selected' : ''}>TPS (第三人称越肩弹簧臂)</option>
-              <option value="topdown" ${(mp.cameraMode ?? 'tps') === 'topdown' ? 'selected' : ''}>Top-Down (2D/3D俯视镜头)</option>
-              <option value="side_2d" ${(mp.cameraMode ?? 'tps') === 'side_2d' ? 'selected' : ''}>2D Side-Scroller (2D横版卷轴跟拍)</option>
+              <option value="fps" ${(mp.cameraMode ?? 'tps') === 'fps' ? 'selected' : ''}>${L('FPS 第一人称', 'FPS (first person)', 'FPS（一人称）')}</option>
+              <option value="tps" ${(mp.cameraMode ?? 'tps') === 'tps' ? 'selected' : ''}>${L('TPS 第三人称', 'TPS (third person)', 'TPS（三人称）')}</option>
+              <option value="topdown" ${(mp.cameraMode ?? 'tps') === 'topdown' ? 'selected' : ''}>${L('俯视', 'Top-down', '見下ろし')}</option>
+              <option value="side_2d" ${(mp.cameraMode ?? 'tps') === 'side_2d' ? 'selected' : ''}>${L('2D 横版', '2D side-scroller', '2D 横スクロール')}</option>
             </select>
           </div>
           <div class="form-row">
@@ -2459,14 +2456,14 @@ function renderInspectorTab(container: HTMLElement): void {
           </div>
 
           <div style="font-size:11px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
-            <div><b>相机实际机位</b>: (${playerRig.actualCamPos.join(', ')}) · 实际臂长 <b>${playerRig.effectiveDistance}m</b> / 设定 ${playerRig.idealDistance}m</div>
+            <div><b>${L('相机机位', 'Camera position', 'カメラ位置')}</b>: (${playerRig.actualCamPos.join(', ')}) · ${L('臂长', 'Arm', 'アーム長')} <b>${playerRig.effectiveDistance}m</b> / ${playerRig.idealDistance}m</div>
             ${
               playerRig.springArmClipped
-                ? `<div style="color:#f59e0b;">⚠️ 弹簧臂被身后「<b>${playerRig.clippedByBlockName}</b>」遮挡，已自动前移防穿墙！</div>`
-                : `<div style="color:#86efac;">✓ 弹簧臂无穿墙遮挡 (Clear SpringArm)</div>`
+                ? `<div style="color:#f59e0b;">⚠ ${L('弹簧臂被', 'Spring arm blocked by', 'スプリングアームが')}「<b>${playerRig.clippedByBlockName}</b>」${L('遮挡，已自动前移', '; moved forward', 'に遮られたため前進')}</div>`
+                : `<div style="color:#86efac;">✓ ${L('弹簧臂无遮挡', 'Spring arm clear', 'スプリングアームに遮蔽なし')}</div>`
             }
             <div style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">
-              <b>玩家出生点视野目标检测 (${playerTargets.length})</b>:
+              <b>${L('出生点视野目标', 'Targets visible from spawn', 'スポーン地点からの視認対象')} (${playerTargets.length})</b>:
               ${playerTargets
                 .map(
                   (pt) =>
@@ -2478,7 +2475,7 @@ function renderInspectorTab(container: HTMLElement): void {
                         : pt.status === 'occluded'
                         ? '#f59e0b'
                         : '#94a3b8'
-                    };">• ${pt.name}: ${cleanLabel(pt.statusLabel)}</div>`
+                    };">• ${pt.name}: ${tx(pt.statusLabel)}</div>`
                 )
                 .join('')}
             </div>
@@ -2494,9 +2491,9 @@ function renderInspectorTab(container: HTMLElement): void {
           <div class="form-row">
             <label>${t('patrolModeLbl')}</label>
             <select id="ins-ec-mode">
-              <option value="stationary" ${ec.patrolMode === 'stationary' ? 'selected' : ''}>Stationary (定点防守)</option>
-              <option value="loop" ${ec.patrolMode === 'loop' ? 'selected' : ''}>Loop (循环巡逻 W1→Wn→W1)</option>
-              <option value="pingpong" ${ec.patrolMode === 'pingpong' ? 'selected' : ''}>Ping-Pong (往返巡逻 W1↔Wn)</option>
+              <option value="stationary" ${ec.patrolMode === 'stationary' ? 'selected' : ''}>${L('定点防守', 'Stationary', '定点防衛')}</option>
+              <option value="loop" ${ec.patrolMode === 'loop' ? 'selected' : ''}>${L('循环巡逻', 'Loop', 'ループ巡回')}</option>
+              <option value="pingpong" ${ec.patrolMode === 'pingpong' ? 'selected' : ''}>${L('往返巡逻', 'Ping-pong', '往復巡回')}</option>
             </select>
           </div>
           <div class="form-row">
@@ -2535,7 +2532,7 @@ function renderInspectorTab(container: HTMLElement): void {
           </div>
 
           <div style="font-size:11px;color:#cbd5e1;background:var(--bg-1);padding:6px;border-radius:4px;line-height:1.45;">
-            <div><b>巡逻点 (${ec.waypoints.length})</b> · A* 巡逻总程: <b>${patrolTotalDist.toFixed(1)}m</b> (${(patrolTotalDist / Math.max(0.5, ec.patrolSpeed)).toFixed(1)}s)</div>
+            <div><b>${L('巡逻点', 'Waypoints', '巡回ポイント')} (${ec.waypoints.length})</b> · ${L('巡逻总程', 'Total route', '巡回距離')}: <b>${patrolTotalDist.toFixed(1)}m</b> (${(patrolTotalDist / Math.max(0.5, ec.patrolSpeed)).toFixed(1)}s)</div>
             <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
               ${ec.waypoints
                 .map(
@@ -2553,8 +2550,8 @@ function renderInspectorTab(container: HTMLElement): void {
                 ? `<div style="margin-top:6px;padding-top:5px;border-top:1px solid var(--border);color:${
                     det.status === 'detected_visual' ? '#ef4444' : det.status === 'detected_hearing' ? '#f59e0b' : '#22c55e'
                   };">
-                    <b>实时索敌判定 (${targetPOI?.name})</b>: ${cleanLabel(det.statusLabel)} (直线 ${det.distance}m)<br/>
-                    <b>A* 追击寻路距离</b>: <b>${det.chaseDistance}m</b> (预计追击耗时 <b>${det.chaseTimeSec}s</b>)
+                    <b>${L('索敌判定', 'Detection', '索敵判定')} (${targetPOI?.name})</b>: ${tx(det.statusLabel)} (${det.distance}m)<br/>
+                    <b>${L('追击距离', 'Chase distance', '追跡距離')}</b>: <b>${det.chaseDistance}m</b> (<b>${det.chaseTimeSec}s</b>)
                   </div>`
                 : ''
             }
@@ -2810,7 +2807,7 @@ function analysisToolCardsHTML(): string {
                       <button class="chip-toggle" data-del-sightline="${s.id}" style="color:#fca5a5;">×</button>
                     </div>
                     <div style="font-size:11px;color:${!res.blocked ? '#86efac' : '#fca5a5'};">
-                      ${!res.blocked ? t('losClear') : `✖ 在 ${res.hitDistance}m 处被「${res.hitBlockName}」遮挡`}
+                      ${!res.blocked ? t('losClear') : `✖ ${L('被', 'Blocked by', '')}「${res.hitBlockName}」${L('遮挡', '', 'に遮られている')} (${res.hitDistance}m)`}
                     </div>
                   </div>
                 `;
@@ -2981,11 +2978,11 @@ function renderMetricsTab(container: HTMLElement): void {
       <div class="card-title" title="${t('metricsPresetHint')}"><span>${t('metricsPresetTitle')}</span></div>
       <div class="card-body-plain">
       <select id="metrics-preset-select" title="${t('metricsPresetHint')}">
-        <option value="">-- Preset --</option>
+        <option value="">${L('选择预设', 'Choose a preset', 'プリセットを選択')}</option>
         ${Object.entries(METRICS_PRESETS)
           .map(
             ([key, val]) =>
-              `<option value="${key}" ${m.presetName === val.presetName ? 'selected' : ''}>${cleanLabel(val.presetName)}</option>`
+              `<option value="${key}" ${m.presetName === val.presetName ? 'selected' : ''}>${tx(val.presetName)}</option>`
           )
           .join('')}
       </select>
@@ -2994,10 +2991,10 @@ function renderMetricsTab(container: HTMLElement): void {
         <select id="m-cam-mode">
           ${(
             [
-              ['fps', 'FPS', '第一人称'],
-              ['tps', 'TPS', '第三人称'],
-              ['topdown', 'Top-Down', '俯视'],
-              ['side_2d', 'Side-Scroller', '横版'],
+              ['fps', 'FPS', L('第一人称', 'First person', '一人称')],
+              ['tps', 'TPS', L('第三人称', 'Third person', '三人称')],
+              ['topdown', 'Top-Down', L('俯视', 'Top-down', '見下ろし')],
+              ['side_2d', 'Side-Scroller', L('横版', 'Side-scroller', '横スクロール')],
             ] as [string, string, string][]
           )
             .map(
@@ -3071,7 +3068,7 @@ function renderMetricsTab(container: HTMLElement): void {
       Math.sqrt(18.0 / Math.max(2.0, mp.gravity)) *
       Math.sqrt(Math.max(0.15, mp.jumpHeight / 1.6));
     const lines = [
-      `<div style="color:var(--text-main);">${getLang() === 'en' ? 'Max flat jump span' : '平地单跳极限跨距'} <b style="color:#22c55e;">${dynFlatSpan.toFixed(2)}m</b></div>`,
+      `<div style="color:var(--text-main);">${L('平地单跳极限跨距', 'Max flat jump span', '平地ジャンプ最大距離')} <b style="color:#22c55e;">${dynFlatSpan.toFixed(2)}m</b></div>`,
     ];
     for (const j of store.doc.jumps) {
       const ev = evaluateJumpLink(j.from, j.to, mp, store.doc.blocks);
@@ -3084,7 +3081,7 @@ function renderMetricsTab(container: HTMLElement): void {
           ? '#38bdf8'
           : '#ef4444';
       lines.push(
-        `<div style="color:${c};">• ${j.name}: 目标 ${ev.horizontalDist}m / 当前可达 ${ev.effectiveMaxDistSingle}m → <b>${cleanLabel(ev.statusLabel)}</b></div>`
+        `<div style="color:${c};">• ${j.name}: ${L('目标', 'Target', '目標')} ${ev.horizontalDist}m / ${L('可达', 'Reach', '到達')} ${ev.effectiveMaxDistSingle}m → <b>${tx(ev.statusLabel)}</b></div>`
       );
     }
     fb.innerHTML = lines.join('');
@@ -3237,7 +3234,7 @@ function renderAuditTab(container: HTMLElement): void {
         </div>
       </div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
-        ${getLang() === 'en' ? 'Elevation Span' : '高差范围'}: <b>${audit.elevationSpan[0]}m ~ +${audit.elevationSpan[1]}m</b> · 机关联动数: <b>${tLinks.length}</b>
+        ${L('高差范围', 'Elevation span', '高低差')}: <b>${audit.elevationSpan[0]}m ~ +${audit.elevationSpan[1]}m</b> · ${L('机关联动', 'Links', '連動数')}: <b>${tLinks.length}</b>
       </div>
     </div>
 
@@ -3259,14 +3256,14 @@ function renderAuditTab(container: HTMLElement): void {
           .map((b, idx) => {
             const x = padL + (idx / Math.max(1, beats.length - 1)) * plotW;
             const y = padT + (1 - b.tension / 100) * plotH;
-            return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#f43f5e"><title>${b.progressPct}%: ${b.beatLabel} (烈度 ${b.tension} / 掩体安全 ${b.safety})</title></circle>`;
+            return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#f43f5e"><title>${b.progressPct}%: ${tx(b.beatLabel)} (${L('烈度', 'Tension', '緊張度')} ${b.tension} / ${L('安全', 'Safety', '安全度')} ${b.safety})</title></circle>`;
           })
           .join('')}
-        <text x="${padL}" y="${svgH - 5}" fill="#f43f5e" font-size="8.5" font-weight="bold">━ 战斗威胁烈度</text>
-        <text x="${padL + 132}" y="${svgH - 5}" fill="#22c55e" font-size="8.5" font-weight="bold">┅ 掩体/补给安全度</text>
+        <text x="${padL}" y="${svgH - 5}" fill="#f43f5e" font-size="8.5" font-weight="bold">━ ${L('战斗烈度', 'Tension', '緊張度')}</text>
+        <text x="${padL + 132}" y="${svgH - 5}" fill="#22c55e" font-size="8.5" font-weight="bold">┅ ${L('安全度', 'Safety', '安全度')}</text>
       </svg>
       <div style="font-size:11px;color:#cbd5e1;line-height:1.45;">
-        ${audit.pacingVerdict || ''}
+        ${tx(audit.pacingVerdict)}
       </div>
     </div>
 
@@ -3278,7 +3275,7 @@ function renderAuditTab(container: HTMLElement): void {
       </div>
       ${
         annotatedBlocks.length + annotatedPOIs.length === 0
-          ? `<div style="font-size:11px;color:var(--text-muted);">点击视口中的任意体块或 POI，即可在左下角浮动备注卡中一键打标签并记录设计思路。</div>`
+          ? `<div style="font-size:11px;color:var(--text-muted);">${L('选中体块或标记点后，可在左下角备注卡中添加设计备注。', 'Select a block or marker to add design notes in the note card.', 'ブロックやマーカーを選択すると、左下のメモカードで設計メモを追加できます。')}</div>`
           : `<div style="display:flex;flex-direction:column;gap:4px;max-height:210px;overflow-y:auto;">
               ${annotatedBlocks
                 .map(
@@ -3286,7 +3283,7 @@ function renderAuditTab(container: HTMLElement): void {
                 <div class="issue-item info" data-focus-kind="block" data-focus-id="${b.id}" style="padding:5px 7px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="font-weight:700;color:#f8fafc;">${b.name}</span>
-                    ${b.designTag ? `<span style="font-size:11px;background:rgba(250,204,21,0.2);color:#fde047;padding:1px 5px;border-radius:4px;">${cleanLabel(b.designTag)}</span>` : ''}
+                    ${b.designTag ? `<span style="font-size:11px;background:rgba(250,204,21,0.2);color:#fde047;padding:1px 5px;border-radius:4px;">${presetTagLabel(b.designTag)}</span>` : ''}
                   </div>
                   ${b.notes ? `<div style="font-size:11px;color:#cbd5e1;">${b.notes}</div>` : ''}
                   ${b.mechanicsTip ? `<div style="font-size:11px;color:#38bdf8;">${b.mechanicsTip}</div>` : ''}
@@ -3300,7 +3297,7 @@ function renderAuditTab(container: HTMLElement): void {
                 <div class="issue-item info" data-focus-kind="poi" data-focus-id="${p.id}" style="padding:5px 7px;border-left-color:#a855f7;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="font-weight:700;color:#f8fafc;">${p.name}</span>
-                    ${p.designTag ? `<span style="font-size:11px;background:rgba(168,85,247,0.25);color:#e9d5ff;padding:1px 5px;border-radius:4px;">${cleanLabel(p.designTag)}</span>` : ''}
+                    ${p.designTag ? `<span style="font-size:11px;background:rgba(168,85,247,0.25);color:#e9d5ff;padding:1px 5px;border-radius:4px;">${presetTagLabel(p.designTag)}</span>` : ''}
                   </div>
                   ${p.notes ? `<div style="font-size:11px;color:#cbd5e1;">${p.notes}</div>` : ''}
                   ${p.mechanicsTip ? `<div style="font-size:11px;color:#38bdf8;">${p.mechanicsTip}</div>` : ''}
@@ -3318,7 +3315,7 @@ function renderAuditTab(container: HTMLElement): void {
       </div>
       ${
         store.doc.jumps.length === 0
-          ? `<div style="color:var(--text-muted);font-size:12px;">Use the Jump Arc tool on the left to drag between any two platforms in 2D or 3D.</div>`
+          ? `<div style="color:var(--text-muted);font-size:12px;">${L('用左侧「跳跃标尺」在两个平台之间拖拽即可添加。', 'Use the Jump Ruler tool on the left to drag between two platforms.', '左の「ジャンプ定規」で 2 つの足場の間をドラッグして追加します。')}</div>`
           : store.doc.jumps
               .map((j) => {
                 const ev = evaluateJumpLink(j.from, j.to, store.doc.metricsProfile, store.doc.blocks);
@@ -3328,7 +3325,7 @@ function renderAuditTab(container: HTMLElement): void {
                       <span>${j.name}</span>
                       <button class="chip-toggle" data-del-jump="${j.id}">${t('delBtn')}</button>
                     </div>
-                    <div style="font-size:11px;color:var(--text-muted);">${cleanLabel(ev.statusLabel)} — ${ev.reason}</div>
+                    <div style="font-size:11px;color:var(--text-muted);">${tx(ev.statusLabel)} — ${tx(ev.reason)}</div>
                   </div>
                 `;
               })
@@ -3342,13 +3339,13 @@ function renderAuditTab(container: HTMLElement): void {
       </div>
       ${
         audit.issues.length === 0
-          ? `<div style="color:#86efac;font-size:12px;">✓ All slopes, cover heights, and jump links pass current character metrics!</div>`
+          ? `<div style="color:#86efac;font-size:12px;">✓ ${L('坡度、掩体高度和跳跃全部符合当前角色参数', 'All slopes, cover heights and jumps pass the character metrics', '勾配・カバー高さ・ジャンプはすべてキャラ設定を満たしています')}</div>`
           : audit.issues
               .map(
                 (iss) => `
               <div class="issue-item ${iss.severity}" data-focus-id="${iss.relatedIds[0] || ''}">
-                <div style="font-weight:600;color:#f8fafc;">${cleanLabel(iss.title)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">${iss.detail}</div>
+                <div style="font-weight:600;color:#f8fafc;">${tx(iss.title)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">${tx(iss.detail)}</div>
               </div>
             `
               )
@@ -3405,7 +3402,7 @@ function renderAITab(container: HTMLElement): void {
     <div class="panel-card">
       <div class="card-title">
         <span>AI / JSON Action Console</span>
-        <button class="btn btn-primary" id="btn-run-ai-cmd">▶ Execute</button>
+        <button class="btn btn-primary" id="btn-run-ai-cmd">▶ ${L('执行', 'Run', '実行')}</button>
       </div>
       <textarea id="ai-cmd-textarea" rows="6" spellcheck="false">${aiConsoleInput}</textarea>
       <div style="font-size:11px;color:#86efac;">Last: ${store.lastAILog}</div>
@@ -3431,14 +3428,14 @@ claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
       const parsed = JSON.parse(ta.value) as AICommandAction | AICommandAction[];
       (window as unknown as { LevelForgeAI: { execute: (c: unknown) => void } }).LevelForgeAI.execute(parsed);
     } catch (e) {
-      showToast(`JSON 格式错误：${(e as Error).message}`, { kind: 'error' });
+      showToast(`${L('JSON 格式错误', 'Invalid JSON', 'JSON の形式が不正です')}: ${(e as Error).message}`, { kind: 'error' });
     }
   };
 
   document.getElementById('macro-room')!.onclick = () => {
     store.dispatchAICommand({
       action: 'generate_room',
-      name: '北侧扩展厅',
+      name: L('北侧扩展厅', 'North Hall', '北側ホール'),
       center: [0, 3, -18],
       size: [14, 4, 10],
       floor: 1,
@@ -3476,15 +3473,15 @@ claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
     store.dispatchAICommand({
       action: 'add_poi',
       poi: {
-        name: '高台巡逻狙击哨',
+        name: L('高台狙击哨', 'Sniper Post', '高台の狙撃手'),
         category: 'sniper_nest',
         position: [-6, 3.0, -8],
         yaw: 165,
         showVision: true,
         fov: 80,
         visionRange: 22,
-        designTag: '制高点压制位',
-        notes: '提供高低差视界统治力，迫使玩家利用掩体或侧翼迂回推进。',
+        designTag: L('制高点压制位', 'High-Ground Overwatch', '高所制圧ポイント'),
+        notes: L('提供高低差视界统治力，迫使玩家利用掩体或侧翼迂回推进。', 'Commands the area from height, forcing players to use cover or flank.', '高所から一帯を見下ろし、プレイヤーにカバーや迂回での前進を強いる。'),
         enemyConfig: {
           patrolMode: 'pingpong',
           waypoints: [
@@ -3505,7 +3502,7 @@ claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
     store.dispatchAICommand({
       action: 'add_block',
       block: {
-        name: '二层登高阶梯',
+        name: L('二层阶梯', 'Stairs to 2F', '2F への階段'),
         type: 'stairs',
         role: 'walkable',
         position: [0, 1.5, 0],
@@ -3513,8 +3510,8 @@ claude mcp add levelforge -- npx tsx server/mcp-server.ts</div>
         rotation: [0, 0, 0],
         floor: 1,
         steps: 12,
-        designTag: '高程引导阶梯',
-        notes: '连接 1F 与 2F (+3.0m) 的标准 26.5° 舒适爬坡阶梯。',
+        designTag: L('高程引导阶梯', 'Elevation Guide', '高低差誘導階段'),
+        notes: L('连接 1F 与 2F (+3.0m) 的 26.5° 阶梯。', '26.5° stairs linking 1F and 2F (+3.0m).', '1F と 2F（+3.0m）をつなぐ 26.5° の階段。'),
       },
     });
   };
@@ -3585,87 +3582,86 @@ function renderThemeStudio(): void {
   const th = getTheme();
   const lang = getLang();
 
-  const presetCount = Object.keys(THEME_PRESETS).length;
   patchTarget(panel).html = `
     <div class="card-title" style="font-size:13px;cursor:default;">
       <span>${t('themeStudioTitle')}</span>
       <button class="btn" id="btn-close-theme-studio">${t('closeBtn')}</button>
     </div>
 
-    <div class="dock-title">1. 常规界面颜色模板 (${presetCount}套工业级与设计师预设)</div>
     <div class="theme-preset-grid">
       ${Object.values(THEME_PRESETS)
         .map((p) => {
           const title = lang === 'en' ? p.nameEn : lang === 'ja' ? p.nameJa : p.nameZh;
           return `
             <div class="theme-preset-card ${th.id === p.id ? 'active' : ''}" data-preset-theme="${p.id}">
-              <div style="font-weight:600;font-size:12px;color:var(--text-main);">${title}</div>
-              <div class="theme-preview-bar">
-                <span style="background:${p.bg0}"></span>
-                <span style="background:${p.bg1}"></span>
+              <div class="theme-swatch" style="background:${p.bg1};border-color:${p.borderLight};">
                 <span style="background:${p.bg2}"></span>
-                <span style="background:${p.vp3dBg}"></span>
                 <span style="background:${p.accent}"></span>
               </div>
+              <div class="theme-preset-name">${title}</div>
             </div>
           `;
         })
         .join('')}
     </div>
 
-    <div class="dock-title" style="margin-top:4px;">2. 自由定制界面与视口颜色 (实时生效)</div>
-    <div class="color-grid-2col">
-      <div class="color-item-row">
-        <span>主背景色 (BG0)</span>
-        <input type="color" class="color-picker-input" data-ui-col="bg0" value="${th.bg0}" />
+    <details class="dev-section">
+      <summary>${t('thCustom')}</summary>
+      <div class="color-grid-2col">
+        <div class="color-item-row">
+          <span>${t('thBg0')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="bg0" value="${th.bg0}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thBg1')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="bg1" value="${th.bg1}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thBg2')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="bg2" value="${th.bg2}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thAccent')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="accent" value="${th.accent}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thText')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="textMain" value="${th.textMain}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thBorder')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="borderLight" value="${th.borderLight}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thVp3d')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="vp3dBg" value="${th.vp3dBg}" />
+        </div>
+        <div class="color-item-row">
+          <span>${t('thVp2d')}</span>
+          <input type="color" class="color-picker-input" data-ui-col="vp2dBg" value="${th.vp2dBg}" />
+        </div>
       </div>
-      <div class="color-item-row">
-        <span>面板底色 (BG1)</span>
-        <input type="color" class="color-picker-input" data-ui-col="bg1" value="${th.bg1}" />
-      </div>
-      <div class="color-item-row">
-        <span>控件底色 (BG2)</span>
-        <input type="color" class="color-picker-input" data-ui-col="bg2" value="${th.bg2}" />
-      </div>
-      <div class="color-item-row">
-        <span>主题高亮色 (Accent)</span>
-        <input type="color" class="color-picker-input" data-ui-col="accent" value="${th.accent}" />
-      </div>
-      <div class="color-item-row">
-        <span>文字主色 (Text)</span>
-        <input type="color" class="color-picker-input" data-ui-col="textMain" value="${th.textMain}" />
-      </div>
-      <div class="color-item-row">
-        <span>边框线条色 (Border)</span>
-        <input type="color" class="color-picker-input" data-ui-col="borderLight" value="${th.borderLight}" />
-      </div>
-      <div class="color-item-row">
-        <span>3D 视口背景色</span>
-        <input type="color" class="color-picker-input" data-ui-col="vp3dBg" value="${th.vp3dBg}" />
-      </div>
-      <div class="color-item-row">
-        <span>2D 俯视/断面背景色</span>
-        <input type="color" class="color-picker-input" data-ui-col="vp2dBg" value="${th.vp2dBg}" />
-      </div>
-    </div>
+    </details>
 
-    <div class="dock-title" style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
-      <span>3. 全局白盒语义默认配色表 (Role Colors)</span>
-      <button class="chip-toggle" id="btn-reset-role-colors">恢复默认语义色</button>
-    </div>
-    <div class="color-grid-2col">
-      ${(Object.keys(ROLE_META) as BlockRole[])
-        .map((roleKey) => {
-          const meta = ROLE_META[roleKey];
-          return `
-            <div class="color-item-row">
-              <span>${roleLabel(roleKey, true)}</span>
-              <input type="color" class="color-picker-input" data-role-col="${roleKey}" value="${meta.color}" />
-            </div>
-          `;
-        })
-        .join('')}
-    </div>
+    <details class="dev-section">
+      <summary>${t('thRoleColors')}</summary>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+        <button class="chip-toggle" id="btn-reset-role-colors">${t('thResetRole')}</button>
+      </div>
+      <div class="color-grid-2col">
+        ${(Object.keys(ROLE_META) as BlockRole[])
+          .map((roleKey) => {
+            const meta = ROLE_META[roleKey];
+            return `
+              <div class="color-item-row">
+                <span>${roleLabel(roleKey, true)}</span>
+                <input type="color" class="color-picker-input" data-role-col="${roleKey}" value="${meta.color}" />
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </details>
   `;
 
   document.getElementById('btn-close-theme-studio')!.onclick = () => closeThemeStudio();
@@ -3736,7 +3732,7 @@ function updateStatusBar(): void {
   const en = getLang() === 'en';
   statusRight.textContent = en
     ? `${store.doc.blocks.length} blocks · ${(store.doc.sightlines || []).length} sightlines`
-    : `体块 ${store.doc.blocks.length} · 视线 ${(store.doc.sightlines || []).length}`;
+    : `${t('stBlocks')} ${store.doc.blocks.length} · ${t('stSightlines')} ${(store.doc.sightlines || []).length}`;
 }
 
 function renderAllUI(): void {
@@ -3764,10 +3760,10 @@ fileInput.onchange = () => {
       if (parsed && Array.isArray(parsed.blocks)) {
         store.setDocument(parsed, true, true);
       } else {
-        showToast('导入失败：这不是有效的关卡文件（缺少 blocks 数组）', { kind: 'error' });
+        showToast(L('导入失败：不是有效的关卡文件', 'Import failed: not a valid level file', '読み込み失敗：有効なレベルファイルではありません'), { kind: 'error' });
       }
     } catch (err) {
-      showToast(`导入失败，JSON 无法解析：${(err as Error).message}`, { kind: 'error' });
+      showToast(`${L('导入失败，JSON 无法解析', 'Import failed: cannot parse JSON', '読み込み失敗：JSON を解析できません')}: ${(err as Error).message}`, { kind: 'error' });
     } finally {
       // 允许再次选择同一个文件
       fileInput.value = '';
@@ -3882,11 +3878,11 @@ function flushUIRender(): void {
  * 指令失败也在这里提示。普通编辑（移动、改属性）不弹，避免刷屏。
  */
 const DELETED_KIND_LABEL: Record<string, string> = {
-  block: '体块',
-  POI: '标记点',
-  FlowPath: '动线',
-  JumpLink: '跳跃标尺',
-  'Sightline Ruler': '视线标尺',
+  block: L('体块', 'block', 'ブロック'),
+  POI: L('标记点', 'marker', 'マーカー'),
+  FlowPath: L('动线', 'flow path', '動線'),
+  JumpLink: L('跳跃标尺', 'jump ruler', 'ジャンプ定規'),
+  'Sightline Ruler': L('视线标尺', 'sightline ruler', '射線定規'),
 };
 let lastToastedLog = store.lastAILog;
 
@@ -3894,16 +3890,16 @@ function toastForLatestLog(): void {
   const log = store.lastAILog;
   if (log === lastToastedLog) return;
   lastToastedLog = log;
-  const undo = { actionLabel: '撤销', onAction: () => store.undo() };
+  const undo = { actionLabel: t('undo'), onAction: () => store.undo() };
 
   const deleted = log.match(/^Deleted (block|POI|FlowPath|JumpLink|Sightline Ruler) (.+)$/);
   if (deleted) {
     // 体块 / 标记点的消息形如：Deleted block "名称" (id)，提示里只显示名称
     const named = deleted[2].match(/^"(.*)" \(.+\)$/);
-    showToast(`已删除${DELETED_KIND_LABEL[deleted[1]]}${named ? `「${named[1]}」` : ` ${deleted[2]}`}`, undo);
+    showToast(`${L('已删除', 'Deleted ', '削除しました：')}${DELETED_KIND_LABEL[deleted[1]]}${named ? `「${named[1]}」` : ` ${deleted[2]}`}`, undo);
   } else if (log.startsWith('Cleared all')) {
-    showToast('已清空场景中的全部对象', { kind: 'warning', ...undo });
-  } else if (log.startsWith('已切换场景')) {
+    showToast(L('已清空场景中的全部对象', 'Cleared all objects', 'すべてのオブジェクトを削除しました'), { kind: 'warning', ...undo });
+  } else if (log.startsWith(L('已切换场景', 'Switched scene', 'シーンを切り替えました'))) {
     showToast(log, undo);
   } else if (log.startsWith('[AI/Server]')) {
     // 其他标签页 / 自己的视口同步不提示，只提示 AI、CLI、MCP 或手改文件带来的更新
@@ -3933,46 +3929,46 @@ function revealSelectionInOutliner(): void {
 // ---- 快捷键一览 ----
 const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
   {
-    title: '工具与变换',
+    title: L('工具与变换', 'Tools & transform', 'ツールと変形'),
     items: [
-      ['Q / V', '选择 / 拖拽编辑'],
-      ['W', '平移'],
-      ['E', '旋转'],
-      ['R', '缩放'],
-      ['B', '绘制矩形体块'],
-      ['F', '镜头聚焦选中对象'],
+      ['Q / V', L('选择 / 拖拽编辑', 'Select / drag to edit', '選択・ドラッグ編集')],
+      ['W', L('平移', 'Move', '移動')],
+      ['E', L('旋转', 'Rotate', '回転')],
+      ['R', L('缩放', 'Scale', '拡縮')],
+      ['B', L('绘制矩形体块', 'Draw box', 'ボックスを描画')],
+      ['F', L('镜头聚焦选中对象', 'Frame selection', '選択対象にフォーカス')],
     ],
   },
   {
-    title: '编辑',
+    title: L('编辑', 'Edit', '編集'),
     items: [
-      ['Ctrl + Z', '撤销'],
-      ['Ctrl + Y', '重做'],
-      ['Ctrl + D', '复制选中体块'],
-      ['Delete / Backspace', '删除选中对象'],
+      ['Ctrl + Z', L('撤销', 'Undo', '元に戻す')],
+      ['Ctrl + Y', L('重做', 'Redo', 'やり直し')],
+      ['Ctrl + D', L('复制选中体块', 'Duplicate block', 'ブロックを複製')],
+      ['Delete / Backspace', L('删除选中对象', 'Delete selection', '選択を削除')],
     ],
   },
   {
-    title: '3D 视口',
+    title: L('3D 视口', '3D viewport', '3D ビュー'),
     items: [
-      ['Alt + 左键拖拽', '环绕'],
-      ['中键拖拽', '平移'],
-      ['滚轮', '缩放'],
-      ['右键 + W A S D / Q E', '漫游飞行'],
-      ['Tab', '进入 / 退出实机试玩'],
+      ['Alt + 左键拖拽', L('环绕', 'Orbit', 'オービット')],
+      [L('中键拖拽', 'Middle drag', '中ボタンドラッグ'), L('平移', 'Move', '移動')],
+      [L('滚轮', 'Wheel', 'ホイール'), L('缩放', 'Scale', '拡縮')],
+      ['右键 + W A S D / Q E', L('漫游飞行', 'Fly', 'フライ移動')],
+      ['Tab', L('进入 / 退出实机试玩', 'Start / stop playtest', '試遊の開始・終了')],
     ],
   },
   {
-    title: '面板与数值',
+    title: L('面板与数值', 'Panels & values', 'パネルと数値'),
     items: [
-      ['拖拽数值框 / 标签', '连续调节数值'],
-      ['拖拽时按 Shift / Alt', '微调 ×0.1 / 快调 ×5'],
-      ['双击分隔条', '恢复默认面板尺寸'],
-      ['Ctrl + K', '命令面板：搜索任何操作'],
-      ['1 / 2', '切换 搭建 / 分析 工作区'],
-      ['\\', '专注模式（隐藏全部面板）'],
-      ['?', '打开 / 关闭本面板'],
-      ['Esc', '关闭弹窗'],
+      [L('拖拽数值框 / 标签', 'Drag a number field / label', '数値欄・ラベルをドラッグ'), L('连续调节数值', 'Adjust value', '値を調整')],
+      [L('拖拽时按 Shift / Alt', 'Shift / Alt while dragging', 'ドラッグ中に Shift / Alt'), L('微调 ×0.1 / 快调 ×5', 'Fine ×0.1 / fast ×5', '微調整 ×0.1 / 高速 ×5')],
+      [L('双击分隔条', 'Double-click a divider', '区切り線をダブルクリック'), L('恢复默认面板尺寸', 'Reset panel size', 'パネルサイズを既定に戻す')],
+      ['Ctrl + K', L('命令面板：搜索任何操作', 'Command palette', 'コマンドパレット')],
+      ['1 / 2', L('切换 搭建 / 分析 工作区', 'Switch build / analyze', '構築・分析の切り替え')],
+      ['\\', L('专注模式（隐藏全部面板）', 'Focus mode', '集中モード')],
+      ['?', L('打开 / 关闭本面板', 'Toggle this panel', 'このパネルを開閉')],
+      ['Esc', L('关闭弹窗', 'Close dialog', 'ダイアログを閉じる')],
     ],
   },
 ];

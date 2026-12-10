@@ -1,3 +1,5 @@
+import { L } from '../core/i18n';
+import { tx, txShort } from '../core/analysis-text';
 import {
   computeEnemyPathAStar,
   computePlayerCameraRig,
@@ -857,7 +859,7 @@ export class ViewportTop2D {
           this.store.dispatchAICommand({
             action: 'add_jump',
             jump: {
-              name: `跳跃标尺_${this.store.doc.jumps.length + 1}`,
+              name: `${L('跳跃标尺', 'Jump', 'ジャンプ')}_${this.store.doc.jumps.length + 1}`,
               from: d.startWorld,
               to: d.curWorld,
               fromId: d.fromId,
@@ -880,7 +882,7 @@ export class ViewportTop2D {
           this.store.dispatchAICommand({
             action: 'add_sightline',
             sightline: {
-              name: `视线尺_${(this.store.doc.sightlines?.length || 0) + 1}`,
+              name: `${L('视线尺', 'Sightline', '射線')}_${(this.store.doc.sightlines?.length || 0) + 1}`,
               fromId: d.fromId,
               toId: snapEnd.id,
               fromPos: d.startWorld,
@@ -994,7 +996,7 @@ export class ViewportTop2D {
     }
 
     if (this.store.activeRuler) {
-      this.drawSightlineRuler2D(ctx, this.store.activeRuler.start, this.store.activeRuler.end, '实时视线检测', true);
+      this.drawSightlineRuler2D(ctx, this.store.activeRuler.start, this.store.activeRuler.end, L('实时视线检测', 'Live sightline', 'リアルタイム射線'), true);
     }
 
     // Draw Key/Switch -> Door/Mechanism Dependency Links
@@ -1108,7 +1110,7 @@ export class ViewportTop2D {
 
           // Status badge above enemy
           ctx.font = 'bold 9.5px Inter, sans-serif';
-          const shortStatus = det.statusLabel.split(' ')[0];
+          const shortStatus = txShort(det.statusLabel);
           const tag = isSelected || this.zoom >= 24
             ? `${shortStatus} · ${det.chaseDistance}m (${det.chaseTimeSec}s)`
             : `${shortStatus} ${det.chaseDistance}m`;
@@ -1244,7 +1246,7 @@ export class ViewportTop2D {
     if (this.store.overlays.showDesignNotes && (b.notes || b.designTag) && (isSelected || (pw > 34 && pd > 20))) {
       const showFullTag = isSelected || (this.zoom >= 24 && pw > 64);
       const badgeTxt = showFullTag
-        ? (b.designTag ? `📝 ${b.designTag.split(' ')[0]}` : '📝 备注')
+        ? (b.designTag ? `📝 ${txShort(b.designTag)}` : '📝 ' + L('备注', 'Note', 'メモ'))
         : '📝';
       ctx.font = '600 9px Inter, sans-serif';
       const bw = Math.min(pw - 4, ctx.measureText(badgeTxt).width + 8);
@@ -1391,7 +1393,7 @@ export class ViewportTop2D {
         ctx.font = 'bold 9px JetBrains Mono, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(
-          `🎥 ${rig.mode.toUpperCase()} ${rig.cameraFov}°${rig.springArmClipped ? ' [防穿墙]' : ''}`,
+          `🎥 ${rig.mode.toUpperCase()} ${rig.cameraFov}°${rig.springArmClipped ? ` [${L('防穿墙', 'Anti-clip', '壁抜け防止')}]` : ''}`,
           camX,
           camY + 14
         );
@@ -1517,9 +1519,9 @@ export class ViewportTop2D {
     const mx = (x0 + rx) / 2;
     const my = (y0 + ry) / 2;
     const showVerbose = selected || this.zoom >= 26;
-    const shortStatus = evalRes.statusLabel.split(' ')[0];
+    const shortStatus = txShort(evalRes.statusLabel);
     const txt = showVerbose
-      ? `⤴ 目标${evalRes.horizontalDist}m / 可达${evalRes.effectiveMaxDistSingle}m · ${shortStatus}`
+      ? `⤴ ${L('目标', 'Target ', '目標')}${evalRes.horizontalDist}m / ${L('可达', 'Reach ', '到達')}${evalRes.effectiveMaxDistSingle}m · ${shortStatus}`
       : `⤴ ${evalRes.horizontalDist}m · ${shortStatus}`;
     ctx.font = '600 9.5px Inter, sans-serif';
     const tw = ctx.measureText(txt).width + 10;
@@ -1609,7 +1611,7 @@ export class ViewportTop2D {
       const my = (y0 + y1) / 2;
       const selId = this.store.selection?.id;
       const isRelated = selId === lnk.fromId || selId === lnk.toId || this.zoom >= 26;
-      const lbl = isRelated ? `🔑 联动: ${lnk.fromName} ➔ ${lnk.toName}` : `🔑 联动`;
+      const lbl = isRelated ? `🔑 ${L('联动', 'Link', '連動')}: ${lnk.fromName} ➔ ${lnk.toName}` : `🔑 ${L('联动', 'Link', '連動')}`;
       ctx.font = '600 9px Inter, sans-serif';
       const tw = ctx.measureText(lbl).width + 10;
       ctx.fillStyle = 'rgba(46, 16, 101, 0.88)';
@@ -1776,10 +1778,10 @@ export class ViewportTop2D {
     const showFullLos = selected || this.zoom >= 26;
     const label = showFullLos
       ? (los.blocked
-          ? `📏 [${titlePrefix}] ${los.distance}m | 被 [${los.hitBlockName}] 遮挡 (@${los.hitDistance}m)`
-          : `📏 [${titlePrefix}] ${los.distance}m | 视线畅通`)
+          ? `📏 [${titlePrefix}] ${los.distance}m | ${L('被遮挡', 'Blocked by', '遮蔽')} [${los.hitBlockName}] (@${los.hitDistance}m)`
+          : `📏 [${titlePrefix}] ${los.distance}m | ${L('视线畅通', 'Clear', '射線良好')}`)
       : (los.blocked
-          ? `📏 ${los.distance}m ✖遮挡`
+          ? `📏 ${los.distance}m ✖`
           : `📏 ${los.distance}m ✓`);
     ctx.font = '600 9.5px Inter, sans-serif';
     const tw = ctx.measureText(label).width + 10;
