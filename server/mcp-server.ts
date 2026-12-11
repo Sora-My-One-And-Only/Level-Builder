@@ -1,16 +1,12 @@
 import readline from 'readline';
 import {
-  applyAICommand,
   auditLevel,
   computeCrossSection,
   evaluateJumpLink,
   raycastLevel3D,
 } from '../src/core/geometry-analysis';
-import { AICommandAction, Vec3 } from '../src/core/types';
-import { loadLevelFile, saveLevelViaBridgeOrFile } from './level-io';
-
-const loadLevel = loadLevelFile;
-const saveLevel = saveLevelViaBridgeOrFile;
+import { LevelDocument, Vec3 } from '../src/core/types';
+import { executeCommandsViaBridgeOrFile, loadLevelViaBridgeOrFile } from './level-io';
 
 function isVec3(v: unknown): v is Vec3 {
   return Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((n) => typeof n === 'number' && Number.isFinite(n));
@@ -85,7 +81,16 @@ function sendError(id: number | string | null, code: number, message: string): v
 
 const rl = readline.createInterface({ input: process.stdin, terminal: false });
 
-rl.on('line', async (line) => {
+/**
+ * Requests are handled strictly one after another: two tool calls that arrive together must not
+ * both read the level before either has written it. handleLine never rejects.
+ */
+let queue: Promise<void> = Promise.resolve();
+rl.on('line', (line) => {
+  queue = queue.then(() => handleLine(line));
+});
+
+async function handleLine(line: string): Promise<void> {
   if (!line.trim()) return;
   let req: { id?: number | string | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown> } };
   try {
@@ -126,7 +131,13 @@ rl.on('line', async (line) => {
     if (method === 'tools/call') {
       const toolName = params?.name;
       const args = params?.arguments || {};
-      const doc = loadLevel();
+      if (!TOOLS.some((t) => t.name === toolName)) {
+        sendError(id, -32602, `Unknown tool: ${toolName}`);
+        return;
+      }
+      // Read tools see the editor's live document, not a file that may lag behind web edits
+      const doc: LevelDocument =
+        toolName === 'execute_level_command' ? (null as unknown as LevelDocument) : await loadLevelViaBridgeOrFile();
 
       if (toolName === 'get_level_summary') {
         const audit = auditLevel(doc);
@@ -166,24 +177,30 @@ rl.on('line', async (line) => {
       }
 
       if (toolName === 'execute_level_command') {
-        const rawCommands = Array.isArray(args.commands) ? args.commands : [args.commands];
-        const commands = rawCommands.filter(
-          (c): c is AICommandAction => Boolean(c) && typeof c === 'object' && typeof (c as { action?: unknown }).action === 'string'
-        );
-        if (commands.length === 0) {
+        const commands: unknown[] = Array.isArray(args.commands) ? args.commands : [args.commands];
+        if (commands.length === 0 || args.commands == null) {
           toolError(id, 'Provide "commands": an array of objects, each with an "action" field.');
           return;
         }
-        let nextDoc = doc;
-        const messages: string[] = [];
-        const affectedIds: string[] = [];
-        for (const cmd of commands) {
-          const res = applyAICommand(nextDoc, cmd);
-          nextDoc = res.doc;
-          messages.push(res.message);
-          affectedIds.push(...res.affectedIds);
+        // Applied to the live document (the Bridge's when it is running), all or nothing
+        const batch = await executeCommandsViaBridgeOrFile(commands, 'MCP');
+        if (!batch.ok) {
+          const failed = batch.results[batch.results.length - 1];
+          toolError(
+            id,
+            JSON.stringify(
+              {
+                ok: false,
+                error: `Command #${failed.index} (${failed.action}) failed: ${failed.message}. Nothing was saved: the whole batch was rolled back.`,
+                results: batch.results,
+                notRun: commands.length - batch.results.length,
+              },
+              null,
+              2
+            )
+          );
+          return;
         }
-        await saveLevel(nextDoc, `[MCP] ${messages.join(' | ')}`);
         sendResponse(id, {
           content: [
             {
@@ -191,9 +208,9 @@ rl.on('line', async (line) => {
               text: JSON.stringify(
                 {
                   ok: true,
-                  messages,
-                  affectedIds,
-                  audit: auditLevel(nextDoc),
+                  messages: batch.messages,
+                  affectedIds: batch.affectedIds,
+                  audit: auditLevel(batch.doc),
                 },
                 null,
                 2
@@ -228,7 +245,6 @@ rl.on('line', async (line) => {
         return;
       }
 
-      sendError(id, -32601, `Unknown tool: ${toolName}`);
       return;
     }
 
@@ -239,4 +255,4 @@ rl.on('line', async (line) => {
     if (method === 'tools/call') toolError(id, `Tool failed: ${(err as Error).message}`);
     else sendError(id, -32603, (err as Error).message);
   }
-});
+}

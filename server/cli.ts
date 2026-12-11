@@ -7,7 +7,7 @@ import {
 } from '../src/core/geometry-analysis';
 import { createEmptyLevel, createStarterLevel } from '../src/core/presets';
 import { AICommandAction, BlockRole, BlockType, LevelDocument, POICategory, Vec2, Vec3 } from '../src/core/types';
-import { loadLevelFile, saveLevelViaBridgeOrFile } from './level-io';
+import { executeCommandsViaBridgeOrFile, loadLevelFile, saveLevelViaBridgeOrFile } from './level-io';
 
 async function saveAndSync(doc: LevelDocument, message: string): Promise<void> {
   // A running Bridge writes the file and broadcasts to the web editor; otherwise the file is written directly
@@ -227,17 +227,15 @@ async function main() {
       process.exit(1);
     }
     const list = Array.isArray(parsed) ? parsed : [parsed];
-    let cur = doc;
-    const messages: string[] = [];
-    const affectedIds: string[] = [];
-    for (const cmd of list) {
-      const out = applyAICommand(cur, cmd);
-      cur = out.doc;
-      messages.push(out.message);
-      affectedIds.push(...out.affectedIds);
+    // All or nothing, applied to the Bridge's live document when it is running
+    const batch = await executeCommandsViaBridgeOrFile(list, 'CLI Batch');
+    if (!batch.ok) {
+      console.error(JSON.stringify({ ok: false, results: batch.results, note: 'Nothing was saved' }, null, 2));
+      process.exit(1);
     }
-    await saveAndSync(cur, `[CLI Batch] ${messages.join('; ')}`);
-    console.log(JSON.stringify({ ok: true, messages, affectedIds, audit: auditLevel(cur) }, null, 2));
+    console.log(
+      JSON.stringify({ ok: true, messages: batch.messages, affectedIds: batch.affectedIds, audit: auditLevel(batch.doc) }, null, 2)
+    );
     return;
   }
 

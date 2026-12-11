@@ -5,7 +5,7 @@ import fs from 'fs';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  applyAICommand,
+  applyAICommandBatch,
   auditLevel,
   computeCrossSection,
   evaluateJumpLink,
@@ -206,33 +206,29 @@ app.put('/api/level', (req, res) => {
 app.post('/api/command', (req, res) => {
   const body = req.body;
   const rawList: unknown = Array.isArray(body) ? body : Array.isArray(body?.command) ? body.command : body?.command ?? body;
-  const commands = (Array.isArray(rawList) ? rawList : [rawList]).filter(
-    (c): c is AICommandAction => Boolean(c) && typeof c === 'object' && typeof (c as { action?: unknown }).action === 'string'
-  );
-  if (commands.length === 0) {
+  // Malformed entries are kept: they fail the batch instead of being skipped silently
+  const commands: unknown[] = Array.isArray(rawList) ? rawList : [rawList];
+  const hasAction = (c: unknown) => Boolean(c) && typeof c === 'object' && typeof (c as { action?: unknown }).action === 'string';
+  if (!commands.some(hasAction)) {
     res.status(400).json({ error: 'Provide a command object (or array) with an "action" field' });
     return;
   }
 
-  const messages: string[] = [];
-  const affectedIds: string[] = [];
-  let nextDoc = currentDoc;
-
-  for (const cmd of commands) {
-    const out = applyAICommand(nextDoc, cmd);
-    nextDoc = out.doc;
-    messages.push(out.message);
-    affectedIds.push(...out.affectedIds);
+  // The batch is atomic: one failing command leaves the level untouched
+  const batch = applyAICommandBatch(currentDoc, commands);
+  if (batch.ok) {
+    const source = typeof body?.source === 'string' ? `[${body.source}] ` : '';
+    saveLevelNow(batch.doc);
+    broadcastLevel(source + batch.messages.join(' | '));
   }
 
-  saveLevelNow(nextDoc);
-  broadcastLevel(messages.join(' | '));
-
-  res.json({
-    ok: true,
-    messages,
-    affectedIds,
+  res.status(batch.ok ? 200 : 422).json({
+    ok: batch.ok,
+    results: batch.results,
+    messages: batch.messages,
+    affectedIds: batch.affectedIds,
     audit: auditLevel(currentDoc),
+    doc: currentDoc,
   });
 });
 

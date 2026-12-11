@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { normalizeLevelDocument } from '../src/core/document';
+import { AICommandBatchResult, applyAICommandBatch } from '../src/core/geometry-analysis';
 import { createEmptyLevel } from '../src/core/presets';
 import { LevelDocument } from '../src/core/types';
 
@@ -68,6 +69,67 @@ export function loadLevelFile(): LevelDocument {
     throw new Error(`${LEVEL_FILE_PATH} is not a LevelDocument (missing "blocks" array). Fix or delete the file.`);
   }
   return doc;
+}
+
+/**
+ * The level as the editor currently has it. A running Bridge holds web edits in memory for a
+ * moment before writing them to disk, so its copy is the fresh one; the file is only read
+ * when no Bridge answers.
+ */
+export async function loadLevelViaBridgeOrFile(): Promise<LevelDocument> {
+  try {
+    const res = await fetch(`${BRIDGE_URL}/api/level`, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      const doc = normalizeLevelDocument(((await res.json()) as { doc?: unknown }).doc);
+      if (doc) return doc;
+    }
+  } catch {
+    // Bridge not running: fall through to the file
+  }
+  return loadLevelFile();
+}
+
+export interface CommandBatchOutcome extends Omit<AICommandBatchResult, 'doc'> {
+  doc: LevelDocument;
+  via: 'bridge' | 'file';
+}
+
+/**
+ * Run a batch of commands against the live level. A running Bridge applies them to its own
+ * in-memory document (so unsaved web edits are kept) and broadcasts; without a Bridge the
+ * batch is applied to the file. Either way a failing batch changes nothing.
+ */
+export async function executeCommandsViaBridgeOrFile(commands: unknown[], source: string): Promise<CommandBatchOutcome> {
+  let res: Response | null = null;
+  try {
+    res = await fetch(`${BRIDGE_URL}/api/command`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: commands, source }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Bridge not running: fall through to the file
+  }
+  if (res) {
+    const body = (await res.json().catch(() => null)) as (Partial<CommandBatchOutcome> & { error?: string }) | null;
+    const doc = normalizeLevelDocument(body?.doc);
+    if (!body || !Array.isArray(body.results) || !doc) {
+      // The Bridge answered but not with a batch result: do not write the file behind its back
+      throw new Error(`Bridge at ${BRIDGE_URL} rejected the commands (HTTP ${res.status}): ${body?.error ?? 'unexpected response'}`);
+    }
+    return {
+      ok: body.ok === true,
+      doc,
+      results: body.results,
+      messages: body.messages ?? body.results.map((r) => r.message),
+      affectedIds: body.affectedIds ?? [],
+      via: 'bridge',
+    };
+  }
+  const batch = applyAICommandBatch(loadLevelFile(), commands);
+  if (batch.ok) writeLevelFile(batch.doc);
+  return { ...batch, via: 'file' };
 }
 
 /**

@@ -1655,9 +1655,54 @@ function uid(prefix: string): string {
 }
 
 interface AICommandResult {
+  /** false = 指令未生效（目标不存在、动作未知、参数非法等），此时 doc 为传入的原文档 */
+  ok: boolean;
   doc: LevelDocument;
   message: string;
   affectedIds: string[];
+}
+
+type AICommandOutcome = Omit<AICommandResult, 'ok'> & { ok?: boolean };
+
+export interface AICommandBatchResult {
+  /** 全部指令成功才为 true；有任何一条失败时 doc 为传入的原文档（整批不生效） */
+  ok: boolean;
+  doc: LevelDocument;
+  results: { index: number; action: string; ok: boolean; message: string; affectedIds: string[] }[];
+  messages: string[];
+  affectedIds: string[];
+}
+
+/**
+ * 原子地执行一批指令：遇到第一条失败即停止，并丢弃这一批里已经做过的修改，
+ * 调用方据 `ok` 决定是否保存。
+ */
+export function applyAICommandBatch(doc: LevelDocument, commands: unknown[]): AICommandBatchResult {
+  const results: AICommandBatchResult['results'] = [];
+  let cur = doc;
+  for (let index = 0; index < commands.length; index++) {
+    const cmd = commands[index];
+    const res = applyAICommand(cur, cmd as AICommandAction);
+    const rawAction = (cmd as { action?: unknown } | null | undefined)?.action;
+    results.push({
+      index,
+      action: typeof rawAction === 'string' ? rawAction : '(invalid)',
+      ok: res.ok,
+      message: res.message,
+      affectedIds: res.affectedIds,
+    });
+    if (!res.ok) {
+      return { ok: false, doc, results, messages: results.map((r) => r.message), affectedIds: [] };
+    }
+    cur = res.doc;
+  }
+  return {
+    ok: true,
+    doc: cur,
+    results,
+    messages: results.map((r) => r.message),
+    affectedIds: results.flatMap((r) => r.affectedIds),
+  };
 }
 
 function sanitizeVec3(v: unknown, fallback: Vec3, minEach?: number): Vec3 {
@@ -1677,17 +1722,20 @@ function sanitizeVec3(v: unknown, fallback: Vec3, minEach?: number): Vec3 {
 export function applyAICommand(doc: LevelDocument, cmd: AICommandAction): AICommandResult {
   const action = (cmd as { action?: unknown } | null | undefined)?.action;
   if (typeof action !== 'string') {
-    return { doc, message: 'Invalid command: expected an object with an "action" field', affectedIds: [] };
+    return { ok: false, doc, message: 'Invalid command: expected an object with an "action" field', affectedIds: [] };
   }
   try {
-    const res = applyAICommandUnchecked(doc, cmd) as AICommandResult | undefined;
-    return res ?? { doc, message: `Unknown action "${action}"`, affectedIds: [] };
+    const res = applyAICommandUnchecked(doc, cmd) as AICommandOutcome | undefined;
+    if (!res) return { ok: false, doc, message: `Unknown action "${action}"`, affectedIds: [] };
+    // 失败的指令不留下任何痕迹（包括 updatedAt）
+    if (res.ok === false) return { ok: false, doc, message: res.message, affectedIds: [] };
+    return { ...res, ok: true };
   } catch (err) {
-    return { doc, message: `Command "${action}" failed: ${(err as Error).message}`, affectedIds: [] };
+    return { ok: false, doc, message: `Command "${action}" failed: ${(err as Error).message}`, affectedIds: [] };
   }
 }
 
-function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICommandResult {
+function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICommandOutcome {
   const next: LevelDocument = structuredClone(doc);
   if (!next.sightlines) next.sightlines = [];
   next.metadata.updatedAt = new Date().toISOString();
@@ -1721,7 +1769,7 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
     case 'update_block': {
       const idx = next.blocks.findIndex((b) => b.id === cmd.id);
       if (idx === -1) {
-        return { doc: next, message: `Block "${cmd.id}" not found`, affectedIds: [] };
+        return { ok: false, doc: next, message: `Block "${cmd.id}" not found`, affectedIds: [] };
       }
       const prevBlock = next.blocks[idx];
       const merged: LevelBlock = { ...prevBlock, ...cmd.patch, id: cmd.id };
@@ -1738,6 +1786,7 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
       const removedName = next.blocks.find((b) => b.id === cmd.id)?.name;
       next.blocks = next.blocks.filter((b) => b.id !== cmd.id);
       return {
+        ok: next.blocks.length < before,
         doc: next,
         message: next.blocks.length < before ? `Deleted block "${removedName}" (${cmd.id})` : `Block ${cmd.id} not found`,
         affectedIds: [cmd.id],
@@ -1782,7 +1831,7 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
 
     case 'update_poi': {
       const idx = next.pois.findIndex((p) => p.id === cmd.id);
-      if (idx === -1) return { doc: next, message: `POI "${cmd.id}" not found`, affectedIds: [] };
+      if (idx === -1) return { ok: false, doc: next, message: `POI "${cmd.id}" not found`, affectedIds: [] };
       next.pois[idx] = { ...next.pois[idx], ...cmd.patch, id: cmd.id };
       affectedIds.push(cmd.id);
       return { doc: next, message: `Updated POI "${next.pois[idx].name}" (${cmd.id})`, affectedIds };
@@ -1792,6 +1841,7 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
       const removedPoiName = next.pois.find((p) => p.id === cmd.id)?.name;
       next.pois = next.pois.filter((p) => p.id !== cmd.id);
       return {
+        ok: removedPoiName !== undefined,
         doc: next,
         message: removedPoiName !== undefined ? `Deleted POI "${removedPoiName}" (${cmd.id})` : `POI ${cmd.id} not found`,
         affectedIds: [cmd.id],
@@ -1815,6 +1865,9 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
     }
 
     case 'delete_path': {
+      if (!next.paths.some((p) => p.id === cmd.id)) {
+        return { ok: false, doc: next, message: `FlowPath ${cmd.id} not found`, affectedIds: [] };
+      }
       next.paths = next.paths.filter((p) => p.id !== cmd.id);
       return { doc: next, message: `Deleted FlowPath ${cmd.id}`, affectedIds: [cmd.id] };
     }
@@ -1835,6 +1888,9 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
     }
 
     case 'delete_jump': {
+      if (!next.jumps.some((j) => j.id === cmd.id)) {
+        return { ok: false, doc: next, message: `JumpLink ${cmd.id} not found`, affectedIds: [] };
+      }
       next.jumps = next.jumps.filter((j) => j.id !== cmd.id);
       return { doc: next, message: `Deleted JumpLink ${cmd.id}`, affectedIds: [cmd.id] };
     }
@@ -1856,6 +1912,9 @@ function applyAICommandUnchecked(doc: LevelDocument, cmd: AICommandAction): AICo
     }
 
     case 'delete_sightline': {
+      if (!next.sightlines.some((s) => s.id === cmd.id)) {
+        return { ok: false, doc: next, message: `Sightline Ruler ${cmd.id} not found`, affectedIds: [] };
+      }
       next.sightlines = next.sightlines.filter((s) => s.id !== cmd.id);
       return { doc: next, message: `Deleted Sightline Ruler ${cmd.id}`, affectedIds: [cmd.id] };
     }
